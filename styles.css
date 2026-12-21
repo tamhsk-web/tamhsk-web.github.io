@@ -760,6 +760,46 @@ h2 {
   flex-wrap: wrap;
 }
 
+/* Auth & Gradebook Table */
+.auth-card {
+  max-width: 480px;
+  margin: 36px auto;
+}
+
+.exam-code-card {
+  border-left: 5px solid var(--green);
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.grade-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.grade-table th,
+.grade-table td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.grade-table th {
+  background: var(--surface-2);
+  font-weight: 600;
+  font-size: 13px;
+}
+
+code {
+  background: var(--surface-2);
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
 /* Toast */
 .toast {
   position: fixed;

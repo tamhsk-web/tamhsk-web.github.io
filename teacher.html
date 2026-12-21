@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HSK Studio — Cổng Quản Trị Giáo Viên</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="container topbar-inner">
+      <a class="brand" href="teacher.html" style="text-decoration:none; color:inherit;">
+        <div class="brand-mark">师</div>
+        <div>
+          <div class="brand-title">HSK Studio — Giáo viên</div>
+          <div class="brand-sub">Ra đề, lưu mây &amp; quản lý bảng điểm</div>
+        </div>
+      </a>
+
+      <nav class="nav-tabs" id="teacher-nav" aria-label="Điều hướng giáo viên">
+        <button class="nav-btn active hidden" data-tab="builder" id="tab-builder">Tạo đề mới</button>
+        <button class="nav-btn hidden" data-tab="exams" id="tab-exams">Đề đã tạo &amp; Bảng điểm</button>
+        <a class="nav-btn" href="index.html" style="text-decoration:none;">← Trang Học viên</a>
+        <button class="nav-btn hidden" id="btn-logout" style="color: var(--primary);">Đăng xuất</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content no-print">
+    <!-- ==================== AUTH GATE ==================== -->
+    <section id="auth-section" class="card auth-card">
+      <div class="badge badge-red">Khu vực dành riêng cho Giáo viên</div>
+      <h1 style="margin-top:8px;">Đăng nhập để quản lý đề thi &amp; bảng điểm</h1>
+      <p class="muted" style="margin-bottom:18px;">
+        Mọi đề thi, câu hỏi tự soạn và bài nộp của học viên được bảo mật trên máy chủ Supabase theo tài khoản của bạn.
+      </p>
+
+      <div class="form-grid" style="grid-template-columns: 1fr;">
+        <div class="field">
+          <label for="auth-email">Email giáo viên</label>
+          <input type="email" id="auth-email" class="input" placeholder="giaovien@example.com" />
+        </div>
+        <div class="field">
+          <label for="auth-password">Mật khẩu (tối thiểu 6 ký tự)</label>
+          <input type="password" id="auth-password" class="input" placeholder="••••••••" />
+        </div>
+      </div>
+
+      <div class="actions-row" style="margin-top:16px;">
+        <button class="btn btn-primary" id="btn-login">Đăng nhập</button>
+        <button class="btn btn-secondary" id="btn-signup">Đăng ký tài khoản mới</button>
+      </div>
+      <p id="auth-msg" class="tiny-hint" style="margin-top:12px;"></p>
+    </section>
+
+    <!-- ==================== BUILDER VIEW ==================== -->
+    <section id="view-builder" class="view">
+      <div class="teacher-layout">
+        <div class="teacher-main">
+          <div class="card">
+            <div class="section-head">
+              <div>
+                <h1>Soạn đề thi HSK</h1>
+                <p class="muted">Đề lưu trên máy chủ sẽ tự động giấu đáp án khi học viên làm bài và lưu điểm vào bảng điểm.</p>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btn-open-custom-q">+ Tự soạn câu hỏi</button>
+            </div>
+
+            <div class="form-grid">
+              <div class="field field-span-2">
+                <label for="exam-title">Tên đề bài / Kiểm tra</label>
+                <input type="text" id="exam-title" class="input" value="Bài kiểm tra HSK tổng hợp" />
+              </div>
+              <div class="field">
+                <label for="exam-time">Thời gian (phút, 0 = không giới hạn)</label>
+                <input type="number" id="exam-time" class="input" value="15" min="0" max="180" />
+              </div>
+              <div class="field">
+                <label for="exam-pinyin">Hiển thị Pinyin</label>
+                <select id="exam-pinyin" class="input">
+                  <option value="allow">Cho học viên tự bật/tắt</option>
+                  <option value="on">Luôn hiển thị Pinyin</option>
+                  <option value="off">Ẩn Pinyin (thi thật)</option>
+                </select>
+              </div>
+              <div class="field field-span-2">
+                <label for="exam-note">Lời dặn cho học viên (tùy chọn)</label>
+                <input type="text" id="exam-note" class="input" placeholder="Ví dụ: Các em hoàn thành trước 20h tối nay nhé!" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Custom Question Form -->
+          <div id="custom-q-card" class="card hidden">
+            <div class="section-head">
+              <h2>Thêm câu hỏi mới (Lưu lên máy chủ)</h2>
+              <button class="btn btn-ghost btn-sm" id="btn-close-custom-q">Đóng</button>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="cq-level">Cấp độ HSK</label>
+                <select id="cq-level" class="input">
+                  <option value="1">HSK 1</option>
+                  <option value="2">HSK 2</option>
+                  <option value="3">HSK 3</option>
+                  <option value="4">HSK 4</option>
+                  <option value="5">HSK 5</option>
+                  <option value="6">HSK 6</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cq-skill">Dạng bài</label>
+                <select id="cq-skill" class="input">
+                  <option value="vocab">Từ vựng</option>
+                  <option value="fill">Điền từ</option>
+                  <option value="grammar">Ngữ pháp</option>
+                  <option value="reading">Đọc hiểu</option>
+                </select>
+              </div>
+              <div class="field field-span-2">
+                <label for="cq-passage">Đoạn văn (chỉ cần cho Đọc hiểu)</label>
+                <textarea id="cq-passage" class="input" rows="2" placeholder="Nhập đoạn văn tiếng Trung..."></textarea>
+              </div>
+              <div class="field field-span-2">
+                <label for="cq-prompt">Yêu cầu câu hỏi</label>
+                <input type="text" id="cq-prompt" class="input" placeholder="Ví dụ: Chọn từ thích hợp điền vào chỗ trống:" />
+              </div>
+              <div class="field">
+                <label for="cq-zh">Nội dung tiếng Trung</label>
+                <input type="text" id="cq-zh" class="input" placeholder="Ví dụ: 我很喜欢___中国菜。" />
+              </div>
+              <div class="field">
+                <label for="cq-pinyin">Pinyin</label>
+                <input type="text" id="cq-pinyin" class="input" placeholder="Ví dụ: Wǒ hěn xǐhuan ___ Zhōngguó cài." />
+              </div>
+              <div class="field">
+                <label for="cq-opt-0">Đáp án A</label>
+                <input type="text" id="cq-opt-0" class="input" />
+              </div>
+              <div class="field">
+                <label for="cq-opt-1">Đáp án B</label>
+                <input type="text" id="cq-opt-1" class="input" />
+              </div>
+              <div class="field">
+                <label for="cq-opt-2">Đáp án C</label>
+                <input type="text" id="cq-opt-2" class="input" />
+              </div>
+              <div class="field">
+                <label for="cq-opt-3">Đáp án D</label>
+                <input type="text" id="cq-opt-3" class="input" />
+              </div>
+              <div class="field">
+                <label for="cq-answer">Đáp án đúng</label>
+                <select id="cq-answer" class="input">
+                  <option value="0">A</option>
+                  <option value="1">B</option>
+                  <option value="2">C</option>
+                  <option value="3">D</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cq-explain">Giải thích đáp án</label>
+                <input type="text" id="cq-explain" class="input" />
+              </div>
+            </div>
+            <div class="actions-row" style="margin-top:12px;">
+              <button class="btn btn-primary" id="btn-save-custom-q">Lưu lên máy chủ &amp; Thêm vào đề</button>
+            </div>
+          </div>
+
+          <!-- Question Bank -->
+          <div class="card">
+            <div class="section-head">
+              <h2>Ngân hàng câu hỏi (<span id="bank-count">0</span>)</h2>
+              <div class="actions-row">
+                <button class="btn btn-secondary btn-sm" id="btn-auto-pick">Chọn ngẫu nhiên 10 câu</button>
+              </div>
+            </div>
+
+            <div class="bank-filters">
+              <select id="bank-filter-level" class="input input-sm">
+                <option value="all">Mọi cấp độ</option>
+                <option value="1">HSK 1</option>
+                <option value="2">HSK 2</option>
+                <option value="3">HSK 3</option>
+                <option value="4">HSK 4</option>
+                <option value="5">HSK 5</option>
+                <option value="6">HSK 6</option>
+              </select>
+              <select id="bank-filter-skill" class="input input-sm">
+                <option value="all">Mọi dạng bài</option>
+                <option value="vocab">Từ vựng</option>
+                <option value="fill">Điền từ</option>
+                <option value="grammar">Ngữ pháp</option>
+                <option value="reading">Đọc hiểu</option>
+              </select>
+              <input type="text" id="bank-search" class="input input-sm" placeholder="Tìm chữ Hán, Pinyin hoặc nghĩa..." />
+            </div>
+
+            <div id="teacher-bank-list" class="bank-list"></div>
+          </div>
+        </div>
+
+        <!-- Sidebar -->
+        <aside class="teacher-sidebar">
+          <div class="card sticky-sidebar">
+            <div class="section-head">
+              <h2>Đề đang soạn</h2>
+              <span class="pill-count" id="selected-count-pill">0 câu</span>
+            </div>
+
+            <div id="selected-questions-list" class="selected-list">
+              <p class="muted">Chưa có câu hỏi nào.</p>
+            </div>
+
+            <div class="sidebar-actions">
+              <button class="btn btn-primary btn-block" id="btn-publish-exam">Lưu đề &amp; Tạo link gửi học viên</button>
+              <div class="two-col-btns">
+                <button class="btn btn-secondary btn-sm" id="btn-print-student">In đề (Học viên)</button>
+                <button class="btn btn-secondary btn-sm" id="btn-print-answer">In kèm đáp án</button>
+              </div>
+              <button class="btn btn-ghost btn-sm btn-block" id="btn-clear-selected">Xóa danh sách đã chọn</button>
+            </div>
+
+            <div id="share-link-box" class="share-box hidden">
+              <label for="share-link-input">Link làm bài cho học viên:</label>
+              <div class="share-input-row">
+                <input type="text" id="share-link-input" class="input input-sm" readonly />
+                <button class="btn btn-primary btn-sm" id="btn-copy-link">Sao chép</button>
+              </div>
+              <p class="tiny-hint" id="share-code-hint"></p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== EXAMS & GRADEBOOK VIEW ==================== -->
+    <section id="view-exams" class="view">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h1>Đề thi đã tạo &amp; Bảng điểm học viên</h1>
+            <p class="muted">Bấm vào từng đề thi để xem danh sách học viên đã nộp bài và xuất file Excel (CSV).</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="btn-refresh-exams">Làm mới</button>
+        </div>
+        <div id="exams-list" class="history-list"></div>
+      </div>
+
+      <div id="gradebook-card" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h2 id="gradebook-title">Bảng điểm</h2>
+            <p class="muted" id="gradebook-stats"></p>
+          </div>
+          <div class="actions-row">
+            <button class="btn btn-primary btn-sm" id="btn-export-csv">Xuất Excel (CSV)</button>
+            <button class="btn btn-ghost btn-sm" id="btn-close-gradebook">Đóng</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="grade-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Học viên</th>
+                <th>Lớp</th>
+                <th>Đúng</th>
+                <th>Điểm</th>
+                <th>Thời gian</th>
+                <th>Nộp lúc</th>
+              </tr>
+            </thead>
+            <tbody id="gradebook-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <section id="print-sheet" class="print-only"></section>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="supabase-config.js"></script>
+  <script src="teacher.js"></script>
+</body>
+</html>
