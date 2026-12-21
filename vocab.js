@@ -22,29 +22,15 @@
   let fcFlipped = false;
   let searchTimer = null;
 
-  async function loadCounts() {
-    const { data, error } = await sb.rpc("get_hsk3_vocab_counts");
-    if (error) {
-      showToast("Lỗi tải thống kê từ vựng: " + error.message);
-      return;
-    }
-    const counts = data || {};
-    const totalAll = Object.values(counts).reduce((s, n) => s + Number(n || 0), 0);
-    document.getElementById("vocab-total-pill").textContent = `${totalAll.toLocaleString("vi-VN")} từ hiện có / 11.000 mục tiêu`;
-    renderSyllabusTable(counts);
-  }
-
-  function renderSyllabusTable(counts) {
+  function renderSyllabusTable() {
     const tbody = document.getElementById("syllabus-tbody");
     tbody.innerHTML = SYLLABUS_2025.map((row) => {
-      const c = counts[row.level] || 0;
       const displayLevel = row.level === "HSK 7-9" ? "HSK 7–9" : row.level;
       return `
         <tr>
           <td><strong>${displayLevel}</strong></td>
           <td>${row.newWords}</td>
           <td>${row.cumulative}</td>
-          <td><span class="badge ${c > 0 ? "badge-green" : "badge-gray"}">${c} từ</span></td>
           <td><button class="btn btn-secondary btn-sm" data-pick-level="${row.level}">Học ${displayLevel}</button></td>
         </tr>
       `;
@@ -253,6 +239,6 @@
     searchTimer = setTimeout(() => runServerSearch(true), 280);
   });
 
-  loadCounts();
+  renderSyllabusTable();
   runServerSearch(true);
 })();

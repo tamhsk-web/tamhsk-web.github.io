@@ -614,7 +614,7 @@ h2 {
 
 .bank-filters {
   display: grid;
-  grid-template-columns: 140px 150px 1fr;
+  grid-template-columns: 210px 180px 1fr;
   gap: 10px;
   margin-bottom: 14px;
 }
