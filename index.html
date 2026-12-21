@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HSK Studio — Tạo Đề & Làm Bài Tập Tiếng Trung HSK</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="container topbar-inner">
+      <div class="brand" onclick="goHome()" role="button" tabindex="0">
+        <div class="brand-mark">汉</div>
+        <div>
+          <div class="brand-title">HSK Studio</div>
+          <div class="brand-sub">Ra đề &amp; Luyện tập HSK 1–4</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Điều hướng chính">
+        <button class="nav-btn active" data-tab="student" id="tab-student">Học viên làm bài</button>
+        <button class="nav-btn" data-tab="teacher" id="tab-teacher">Giáo viên ra đề</button>
+        <button class="nav-btn" data-tab="history" id="tab-history">Lịch sử</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content no-print">
+    <!-- ==================== STUDENT VIEW ==================== -->
+    <section id="view-student" class="view active">
+      <!-- Shared Exam Landing Banner (shown when opened via #exam= link) -->
+      <div id="shared-exam-banner" class="card shared-banner hidden">
+        <div class="badge badge-red">Đề bài từ Giáo viên</div>
+        <h1 id="shared-exam-title">Đề kiểm tra HSK</h1>
+        <p id="shared-exam-note" class="muted"></p>
+        <div class="shared-meta" id="shared-exam-meta"></div>
+        <div class="shared-start-row">
+          <input type="text" id="student-name-input" class="input" placeholder="Nhập họ tên học viên..." />
+          <button class="btn btn-primary" id="btn-start-shared">Bắt đầu làm bài</button>
+        </div>
+      </div>
+
+      <!-- Practice Setup Panel -->
+      <div id="practice-setup" class="card setup-card">
+        <div class="section-head">
+          <div>
+            <h1>Luyện tập &amp; Làm bài thi HSK</h1>
+            <p class="muted">Chọn cấp độ và kỹ năng để tạo đề ngẫu nhiên, hoặc mở link đề bài do giáo viên gửi.</p>
+          </div>
+          <span class="pill-count" id="bank-total-pill">0 câu hỏi</span>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="filter-level">Cấp độ HSK</label>
+            <select id="filter-level" class="input">
+              <option value="all">Tất cả (HSK 1 – HSK 4)</option>
+              <option value="1">HSK 1 (Cơ bản)</option>
+              <option value="2">HSK 2 (Sơ cấp)</option>
+              <option value="3">HSK 3 (Sơ trung cấp)</option>
+              <option value="4">HSK 4 (Trung cấp)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="filter-skill">Dạng bài</label>
+            <select id="filter-skill" class="input">
+              <option value="all">Tất cả dạng bài</option>
+              <option value="vocab">Từ vựng (词汇)</option>
+              <option value="fill">Điền từ (选词填空)</option>
+              <option value="grammar">Ngữ pháp (语法)</option>
+              <option value="reading">Đọc hiểu (阅读理解)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="filter-count">Số lượng câu hỏi</label>
+            <select id="filter-count" class="input">
+              <option value="5">5 câu</option>
+              <option value="10" selected>10 câu</option>
+              <option value="15">15 câu</option>
+              <option value="20">20 câu</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="filter-time">Thời gian làm bài</label>
+            <select id="filter-time" class="input">
+              <option value="0">Không giới hạn</option>
+              <option value="10">10 phút</option>
+              <option value="15" selected>15 phút</option>
+              <option value="30">30 phút</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="setup-footer">
+          <label class="checkbox-label">
+            <input type="checkbox" id="toggle-pinyin-setup" checked />
+            <span>Hiển thị Pinyin khi làm bài</span>
+          </label>
+          <div class="actions-row">
+            <input type="text" id="practice-student-name" class="input input-sm" placeholder="Tên của bạn (tùy chọn)" />
+            <button class="btn btn-primary" id="btn-start-practice">Bắt đầu làm bài</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Quiz Panel -->
+      <div id="quiz-panel" class="hidden">
+        <div class="quiz-sticky-bar card">
+          <div class="quiz-bar-left">
+            <strong id="quiz-title-display">Bài tập HSK</strong>
+            <span class="muted" id="quiz-progress-text">Đã chọn 0/10</span>
+          </div>
+          <div class="quiz-bar-right">
+            <span id="quiz-timer" class="timer-pill hidden">15:00</span>
+            <label class="checkbox-label small-check" id="live-pinyin-wrap">
+              <input type="checkbox" id="toggle-pinyin-live" checked />
+              <span>Pinyin</span>
+            </label>
+            <button class="btn btn-primary btn-sm" id="btn-submit-quiz">Nộp bài</button>
+            <button class="btn btn-ghost btn-sm" id="btn-exit-quiz">Thoát</button>
+          </div>
+        </div>
+
+        <!-- Result Summary (shown after submit) -->
+        <div id="result-summary" class="card result-card hidden">
+          <div class="result-top">
+            <div>
+              <div class="badge badge-green" id="result-grade-badge">Xuất sắc</div>
+              <h2 id="result-headline">Kết quả: 0 / 0 câu đúng</h2>
+              <p class="muted" id="result-meta"></p>
+            </div>
+            <div class="score-circle">
+              <span id="result-score-pct">0%</span>
+            </div>
+          </div>
+          <div class="result-actions">
+            <button class="btn btn-secondary btn-sm" id="btn-filter-all-review">Xem tất cả</button>
+            <button class="btn btn-secondary btn-sm" id="btn-filter-wrong-review">Chỉ xem câu sai</button>
+            <button class="btn btn-primary btn-sm" id="btn-retry-quiz">Làm lại đề này</button>
+            <button class="btn btn-ghost btn-sm" id="btn-new-quiz">Tạo đề mới</button>
+          </div>
+        </div>
+
+        <!-- Question Cards List -->
+        <div id="quiz-questions-list" class="questions-stack"></div>
+
+        <div class="quiz-bottom-submit" id="quiz-bottom-submit">
+          <button class="btn btn-primary btn-lg" id="btn-submit-quiz-bottom">Nộp bài &amp; Chấm điểm</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TEACHER VIEW ==================== -->
+    <section id="view-teacher" class="view">
+      <div class="teacher-layout">
+        <!-- Left: Exam Settings & Question Bank -->
+        <div class="teacher-main">
+          <div class="card">
+            <div class="section-head">
+              <div>
+                <h1>Công cụ Ra đề cho Giáo viên</h1>
+                <p class="muted">Chọn câu hỏi có sẵn hoặc tự soạn câu mới, sau đó tạo link gửi học viên hoặc in PDF.</p>
+              </div>
+              <button class="btn btn-primary btn-sm" id="btn-open-custom-q">+ Tự soạn câu hỏi</button>
+            </div>
+
+            <div class="form-grid">
+              <div class="field field-span-2">
+                <label for="exam-title">Tên đề bài / Kiểm tra</label>
+                <input type="text" id="exam-title" class="input" value="Bài kiểm tra HSK tổng hợp" />
+              </div>
+              <div class="field">
+                <label for="exam-time">Thời gian (phút, 0 = không giới hạn)</label>
+                <input type="number" id="exam-time" class="input" value="15" min="0" max="180" />
+              </div>
+              <div class="field">
+                <label for="exam-pinyin">Hiển thị Pinyin</label>
+                <select id="exam-pinyin" class="input">
+                  <option value="allow">Cho học viên tự bật/tắt</option>
+                  <option value="on">Luôn hiển thị Pinyin</option>
+                  <option value="off">Ẩn Pinyin (thi thật)</option>
+                </select>
+              </div>
+              <div class="field field-span-2">
+                <label for="exam-note">Lời dặn cho học viên (tùy chọn)</label>
+                <input type="text" id="exam-note" class="input" placeholder="Ví dụ: Các em hoàn thành trước 20h tối nay nhé!" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Custom Question Form (collapsible) -->
+          <div id="custom-q-card" class="card custom-q-card hidden">
+            <div class="section-head">
+              <h2>Thêm câu hỏi tự soạn</h2>
+              <button class="btn btn-ghost btn-sm" id="btn-close-custom-q">Đóng</button>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="cq-level">Cấp độ HSK</label>
+                <select id="cq-level" class="input">
+                  <option value="1">HSK 1</option>
+                  <option value="2">HSK 2</option>
+                  <option value="3">HSK 3</option>
+                  <option value="4">HSK 4</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cq-skill">Dạng bài</label>
+                <select id="cq-skill" class="input">
+                  <option value="vocab">Từ vựng</option>
+                  <option value="fill">Điền từ</option>
+                  <option value="grammar">Ngữ pháp</option>
+                  <option value="reading">Đọc hiểu</option>
+                </select>
+              </div>
+              <div class="field field-span-2">
+                <label for="cq-passage">Đoạn văn (chỉ cần nếu là bài Đọc hiểu)</label>
+                <textarea id="cq-passage" class="input" rows="2" placeholder="Nhập đoạn văn tiếng Trung (tùy chọn)..."></textarea>
+              </div>
+              <div class="field field-span-2">
+                <label for="cq-prompt">Câu hỏi / Yêu cầu (tiếng Việt hoặc tiếng Trung)</label>
+                <input type="text" id="cq-prompt" class="input" placeholder="Ví dụ: Chọn từ thích hợp điền vào chỗ trống:" />
+              </div>
+              <div class="field">
+                <label for="cq-zh">Nội dung tiếng Trung (chữ Hán)</label>
+                <input type="text" id="cq-zh" class="input" placeholder="Ví dụ: 我很喜欢___中国菜。" />
+              </div>
+              <div class="field">
+                <label for="cq-pinyin">Pinyin (tùy chọn)</label>
+                <input type="text" id="cq-pinyin" class="input" placeholder="Ví dụ: Wǒ hěn xǐhuan ___ Zhōngguó cài." />
+              </div>
+              <div class="field">
+                <label for="cq-opt-0">Đáp án A</label>
+                <input type="text" id="cq-opt-0" class="input" placeholder="Ví dụ: 吃 (chī)" />
+              </div>
+              <div class="field">
+                <label for="cq-opt-1">Đáp án B</label>
+                <input type="text" id="cq-opt-1" class="input" placeholder="Ví dụ: 喝 (hē)" />
+              </div>
+              <div class="field">
+                <label for="cq-opt-2">Đáp án C</label>
+                <input type="text" id="cq-opt-2" class="input" placeholder="Ví dụ: 看 (kàn)" />
+              </div>
+              <div class="field">
+                <label for="cq-opt-3">Đáp án D</label>
+                <input type="text" id="cq-opt-3" class="input" placeholder="Ví dụ: 听 (tīng)" />
+              </div>
+              <div class="field">
+                <label for="cq-answer">Đáp án đúng</label>
+                <select id="cq-answer" class="input">
+                  <option value="0">A</option>
+                  <option value="1">B</option>
+                  <option value="2">C</option>
+                  <option value="3">D</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="cq-explain">Giải thích đáp án</label>
+                <input type="text" id="cq-explain" class="input" placeholder="Ví dụ: 吃 (chī) nghĩa là ăn, đi với 中国菜 (món Trung Quốc)." />
+              </div>
+            </div>
+            <div class="actions-row" style="margin-top: 12px;">
+              <button class="btn btn-primary" id="btn-save-custom-q">Lưu &amp; Thêm vào đề</button>
+            </div>
+          </div>
+
+          <!-- Bank Browser -->
+          <div class="card">
+            <div class="section-head">
+              <h2>Ngân hàng câu hỏi</h2>
+              <div class="actions-row">
+                <button class="btn btn-secondary btn-sm" id="btn-auto-pick">Chọn ngẫu nhiên 10 câu</button>
+                <button class="btn btn-ghost btn-sm" id="btn-export-json">Xuất JSON</button>
+                <label class="btn btn-ghost btn-sm" style="cursor:pointer;">
+                  Nhập JSON
+                  <input type="file" id="input-import-json" accept=".json" class="hidden" />
+                </label>
+              </div>
+            </div>
+
+            <div class="bank-filters">
+              <select id="bank-filter-level" class="input input-sm">
+                <option value="all">Mọi cấp độ</option>
+                <option value="1">HSK 1</option>
+                <option value="2">HSK 2</option>
+                <option value="3">HSK 3</option>
+                <option value="4">HSK 4</option>
+              </select>
+              <select id="bank-filter-skill" class="input input-sm">
+                <option value="all">Mọi dạng bài</option>
+                <option value="vocab">Từ vựng</option>
+                <option value="fill">Điền từ</option>
+                <option value="grammar">Ngữ pháp</option>
+                <option value="reading">Đọc hiểu</option>
+              </select>
+              <input type="text" id="bank-search" class="input input-sm" placeholder="Tìm chữ Hán, Pinyin hoặc nghĩa..." />
+            </div>
+
+            <div id="teacher-bank-list" class="bank-list"></div>
+          </div>
+        </div>
+
+        <!-- Right: Current Exam Builder Sidebar -->
+        <aside class="teacher-sidebar">
+          <div class="card sticky-sidebar">
+            <div class="section-head">
+              <h2>Đề đang soạn</h2>
+              <span class="pill-count" id="selected-count-pill">0 câu</span>
+            </div>
+
+            <div id="selected-questions-list" class="selected-list">
+              <p class="muted empty-hint">Chưa có câu hỏi nào. Hãy tích chọn câu hỏi từ ngân hàng hoặc bấm "Chọn ngẫu nhiên".</p>
+            </div>
+
+            <div class="sidebar-actions">
+              <button class="btn btn-primary btn-block" id="btn-generate-link">Tạo link gửi học viên</button>
+              <div class="two-col-btns">
+                <button class="btn btn-secondary btn-sm" id="btn-print-student">In đề (Học viên)</button>
+                <button class="btn btn-secondary btn-sm" id="btn-print-answer">In kèm đáp án</button>
+              </div>
+              <button class="btn btn-ghost btn-sm btn-block" id="btn-clear-selected">Xóa danh sách đã chọn</button>
+            </div>
+
+            <!-- Share Link Output -->
+            <div id="share-link-box" class="share-box hidden">
+              <label for="share-link-input">Link làm bài cho học viên:</label>
+              <div class="share-input-row">
+                <input type="text" id="share-link-input" class="input input-sm" readonly />
+                <button class="btn btn-primary btn-sm" id="btn-copy-link">Sao chép</button>
+              </div>
+              <p class="tiny-hint">Học viên mở link này sẽ làm đúng bộ đề bạn vừa chọn (hoạt động hoàn toàn trên GitHub Pages, không cần đăng nhập).</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== HISTORY VIEW ==================== -->
+    <section id="view-history" class="view">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h1>Lịch sử làm bài</h1>
+            <p class="muted">Lưu cục bộ trên trình duyệt của thiết bị này.</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="btn-clear-history">Xóa lịch sử</button>
+        </div>
+        <div id="history-list" class="history-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Print-only Worksheet Container -->
+  <section id="print-sheet" class="print-only"></section>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
