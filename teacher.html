@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -24,6 +25,9 @@
       <nav class="nav-tabs" id="teacher-nav" aria-label="Điều hướng giáo viên">
         <button class="nav-btn active hidden" data-tab="builder" id="tab-builder">Tạo đề mới</button>
         <button class="nav-btn hidden" data-tab="exams" id="tab-exams">Đề đã tạo &amp; Bảng điểm</button>
+        <button class="nav-btn hidden" data-tab="vocab-mgr" id="tab-vocab-mgr">Từ vựng HSK 3.0</button>
+        <button class="nav-btn hidden" data-tab="grammar-mgr" id="tab-grammar-mgr">Ngữ pháp HSK 3.0</button>
+        <button class="nav-btn hidden" data-tab="hanzi-mgr" id="tab-hanzi-mgr">Chữ Hán (汉字)</button>
         <a class="nav-btn" href="index.html" style="text-decoration:none;">← Trang Học viên</a>
         <button class="nav-btn hidden" id="btn-logout" style="color: var(--primary);">Đăng xuất</button>
       </nav>
@@ -178,6 +182,11 @@
               <h2>Ngân hàng câu hỏi (<span id="bank-count">0</span>)</h2>
               <div class="actions-row">
                 <button class="btn btn-secondary btn-sm" id="btn-auto-pick">Chọn ngẫu nhiên 10 câu</button>
+                <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+                  Nhập hàng loạt Excel / CSV
+                  <input type="file" id="input-import-excel" accept=".xlsx,.xls,.csv" class="hidden" />
+                </label>
+                <button class="btn btn-ghost btn-sm" id="btn-download-template">Tải file mẫu</button>
               </div>
             </div>
 
@@ -278,6 +287,221 @@
             </thead>
             <tbody id="gradebook-tbody"></tbody>
           </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== HSK 3.0 VOCABULARY MANAGER ==================== -->
+    <section id="view-vocab-mgr" class="view">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h1>Quản lý Từ vựng HSK 3.0 (Đề cương 2025)</h1>
+            <p class="muted">Thêm từng từ hoặc nhập hàng loạt từ file Excel / CSV theo đúng 8 cột chuẩn (HSK 1 đến HSK 7–9).</p>
+          </div>
+          <div class="actions-row">
+            <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+              Nhập hàng loạt Excel / CSV
+              <input type="file" id="input-import-vocab-excel" accept=".xlsx,.xls,.csv" class="hidden" />
+            </label>
+            <button class="btn btn-secondary btn-sm" id="btn-download-vocab-template">Tải file mẫu Từ vựng</button>
+            <a class="btn btn-ghost btn-sm" href="vocab.html" target="_blank" style="text-decoration:none;">Xem trang Từ vựng ↗</a>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="vm-hanzi">Chữ Hán *</label>
+            <input type="text" id="vm-hanzi" class="input" placeholder="Ví dụ: 体贴" />
+          </div>
+          <div class="field">
+            <label for="vm-pinyin">Pinyin *</label>
+            <input type="text" id="vm-pinyin" class="input" placeholder="Ví dụ: tǐtiē" />
+          </div>
+          <div class="field">
+            <label for="vm-pos">Từ loại</label>
+            <input type="text" id="vm-pos" class="input" placeholder="Ví dụ: 动词" />
+          </div>
+          <div class="field">
+            <label for="vm-level">Cấp độ (HSK 3.0)</label>
+            <select id="vm-level" class="input">
+              <option value="HSK 1">HSK 1 (300)</option>
+              <option value="HSK 2">HSK 2 (200)</option>
+              <option value="HSK 3">HSK 3 (500)</option>
+              <option value="HSK 4">HSK 4 (1.000)</option>
+              <option value="HSK 5">HSK 5 (1.600)</option>
+              <option value="HSK 6">HSK 6 (1.800)</option>
+              <option value="HSK 7-9">HSK 7–9 (5.600)</option>
+            </select>
+          </div>
+          <div class="field field-span-2">
+            <label for="vm-meaning">Nghĩa tiếng Việt *</label>
+            <input type="text" id="vm-meaning" class="input" placeholder="Ví dụ: Chu đáo, tâm lý" />
+          </div>
+          <div class="field">
+            <label for="vm-ex-zh">Ví dụ (Chữ Hán)</label>
+            <input type="text" id="vm-ex-zh" class="input" placeholder="Ví dụ: 他很体贴。" />
+          </div>
+          <div class="field">
+            <label for="vm-ex-pinyin">Pinyin ví dụ</label>
+            <input type="text" id="vm-ex-pinyin" class="input" placeholder="Ví dụ: Tā hěn tǐtiē." />
+          </div>
+          <div class="field field-span-2">
+            <label for="vm-ex-vi">Dịch ví dụ</label>
+            <input type="text" id="vm-ex-vi" class="input" placeholder="Ví dụ: Anh ấy rất chu đáo." />
+          </div>
+        </div>
+        <div class="actions-row" style="margin-top:12px;">
+          <button class="btn btn-primary" id="btn-save-vocab">Lưu từ vựng lên máy chủ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== HSK 3.0 GRAMMAR MANAGER ==================== -->
+    <section id="view-grammar-mgr" class="view">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h1>Quản lý Ngữ pháp HSK 3.0 (HSK 1 – HSK 9)</h1>
+            <p class="muted">Thêm từng điểm ngữ pháp hoặc nhập hàng loạt từ Excel / CSV.</p>
+          </div>
+          <div class="actions-row">
+            <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+              Nhập hàng loạt Excel / CSV
+              <input type="file" id="input-import-grammar-excel" accept=".xlsx,.xls,.csv" class="hidden" />
+            </label>
+            <button class="btn btn-secondary btn-sm" id="btn-download-grammar-template">Tải file mẫu Ngữ pháp</button>
+            <a class="btn btn-ghost btn-sm" href="grammar.html" target="_blank" style="text-decoration:none;">Xem trang Ngữ pháp ↗</a>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="gm-level">Cấp độ (HSK 3.0)</label>
+            <select id="gm-level" class="input">
+              <option value="HSK 1">HSK 1</option>
+              <option value="HSK 2">HSK 2</option>
+              <option value="HSK 3">HSK 3</option>
+              <option value="HSK 4">HSK 4</option>
+              <option value="HSK 5">HSK 5</option>
+              <option value="HSK 6">HSK 6</option>
+              <option value="HSK 7-9">HSK 7–9</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="gm-category">Nhóm ngữ pháp (8 nhóm chuẩn)</label>
+            <select id="gm-category" class="input">
+              <option value="Từ loại (词类)">1. Từ loại (词类)</option>
+              <option value="Thành phần câu (句子成分)">2. Thành phần câu (句子成分)</option>
+              <option value="Các loại câu (句子类型)">3. Các loại câu (句子类型)</option>
+              <option value="Cấu trúc câu đặc biệt (特殊句式)">4. Cấu trúc câu đặc biệt (特殊句式)</option>
+              <option value="Bổ ngữ (补语)">5. Bổ ngữ (补语)</option>
+              <option value="Trợ từ và thể (助词、体)">6. Trợ từ và thể (助词、体)</option>
+              <option value="Liên từ và câu phức (关联词、复句)">7. Liên từ và câu phức (关联词、复句)</option>
+              <option value="Cấu trúc biểu đạt đặc biệt (特殊表达法)">8. Cấu trúc biểu đạt đặc biệt (特殊表达法)</option>
+            </select>
+          </div>
+          <div class="field field-span-2">
+            <label for="gm-title">Tên điểm ngữ pháp *</label>
+            <input type="text" id="gm-title" class="input" placeholder="Ví dụ: Câu chữ 把 (把字句)" />
+          </div>
+          <div class="field field-span-2">
+            <label for="gm-formula">Công thức / Cấu trúc *</label>
+            <input type="text" id="gm-formula" class="input" placeholder="Ví dụ: S + 把 + O + V + thành phần khác" />
+          </div>
+          <div class="field field-span-2">
+            <label for="gm-usage">Cách dùng &amp; giải thích *</label>
+            <textarea id="gm-usage" class="input" rows="2" placeholder="Giải thích ngắn gọn cách sử dụng..."></textarea>
+          </div>
+          <div class="field">
+            <label for="gm-ex-zh">Ví dụ (Chữ Hán) *</label>
+            <input type="text" id="gm-ex-zh" class="input" placeholder="Ví dụ: 请你把桌上的书递给我。" />
+          </div>
+          <div class="field">
+            <label for="gm-ex-pinyin">Pinyin ví dụ *</label>
+            <input type="text" id="gm-ex-pinyin" class="input" placeholder="Ví dụ: Qǐng nǐ bǎ zhuō shàng de shū dì gěi wǒ." />
+          </div>
+          <div class="field field-span-2">
+            <label for="gm-ex-vi">Dịch ví dụ *</label>
+            <input type="text" id="gm-ex-vi" class="input" placeholder="Ví dụ: Làm ơn đưa quyển sách trên bàn cho tôi." />
+          </div>
+          <div class="field field-span-2">
+            <label for="gm-mistake">Lưu ý / Lỗi thường gặp</label>
+            <input type="text" id="gm-mistake" class="input" placeholder="Ví dụ: Phủ định 没/不 đặt trước 把, không đặt sau 把." />
+          </div>
+        </div>
+        <div class="actions-row" style="margin-top:12px;">
+          <button class="btn btn-primary" id="btn-save-grammar">Lưu điểm ngữ pháp lên máy chủ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== HSK 3.0 HANZI MANAGER ==================== -->
+    <section id="view-hanzi-mgr" class="view">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h1>Quản lý Chữ Hán (汉字 — HSK 3.0)</h1>
+            <p class="muted">Thêm từng chữ hoặc nhập hàng loạt từ Excel / CSV (thứ tự nét viết tự động hỗ trợ bởi Hanzi Writer).</p>
+          </div>
+          <div class="actions-row">
+            <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+              Nhập hàng loạt Excel / CSV
+              <input type="file" id="input-import-hanzi-excel" accept=".xlsx,.xls,.csv" class="hidden" />
+            </label>
+            <button class="btn btn-secondary btn-sm" id="btn-download-hanzi-template">Tải file mẫu Chữ Hán</button>
+            <a class="btn btn-ghost btn-sm" href="hanzi.html" target="_blank" style="text-decoration:none;">Xem trang Chữ Hán ↗</a>
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="hm-char">Chữ Hán (1 chữ) *</label>
+            <input type="text" id="hm-char" class="input zh" maxlength="2" placeholder="Ví dụ: 休" />
+          </div>
+          <div class="field">
+            <label for="hm-pinyin">Âm đọc (Pinyin) *</label>
+            <input type="text" id="hm-pinyin" class="input" placeholder="Ví dụ: xiū" />
+          </div>
+          <div class="field">
+            <label for="hm-hanviet">Âm Hán Việt</label>
+            <input type="text" id="hm-hanviet" class="input" placeholder="Ví dụ: Hưu" />
+          </div>
+          <div class="field">
+            <label for="hm-level">Cấp độ (HSK 3.0)</label>
+            <select id="hm-level" class="input">
+              <option value="HSK 1">HSK 1</option>
+              <option value="HSK 2">HSK 2</option>
+              <option value="HSK 3">HSK 3</option>
+              <option value="HSK 4">HSK 4</option>
+              <option value="HSK 5">HSK 5</option>
+              <option value="HSK 6">HSK 6</option>
+              <option value="HSK 7-9">HSK 7–9</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="hm-radical">Bộ thủ</label>
+            <input type="text" id="hm-radical" class="input" placeholder="Ví dụ: 亻 (Nhân đứng)" />
+          </div>
+          <div class="field">
+            <label for="hm-strokes">Số nét</label>
+            <input type="number" id="hm-strokes" class="input" min="1" max="64" value="6" />
+          </div>
+          <div class="field field-span-2">
+            <label for="hm-meaning">Nghĩa tiếng Việt *</label>
+            <input type="text" id="hm-meaning" class="input" placeholder="Ví dụ: Nghỉ ngơi, dừng lại" />
+          </div>
+          <div class="field field-span-2">
+            <label for="hm-structure">Cấu tạo chữ &amp; Mẹo nhớ</label>
+            <input type="text" id="hm-structure" class="input" placeholder="Ví dụ: Trái – Phải: 亻 (người) + 木 (cây) → người tựa gốc cây nghỉ ngơi." />
+          </div>
+          <div class="field field-span-2">
+            <label for="hm-words">Từ ghép tiêu biểu</label>
+            <input type="text" id="hm-words" class="input" placeholder="Ví dụ: 休息 (nghỉ ngơi), 休假 (nghỉ phép)" />
+          </div>
+        </div>
+        <div class="actions-row" style="margin-top:12px;">
+          <button class="btn btn-primary" id="btn-save-hanzi">Lưu chữ Hán lên máy chủ</button>
         </div>
       </div>
     </section>

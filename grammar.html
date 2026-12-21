@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HSK Studio — Hệ Thống Ngữ Pháp HSK 3.0 (HSK 1 – HSK 9)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="container topbar-inner">
+      <a class="brand" href="index.html" style="text-decoration:none; color:inherit;">
+        <div class="brand-mark">法</div>
+        <div>
+          <div class="brand-title">HSK Studio — Ngữ pháp HSK 3.0</div>
+          <div class="brand-sub">Hệ thống 593 điểm ngữ pháp (HSK 1 – HSK 9)</div>
+        </div>
+      </a>
+
+      <nav class="nav-tabs" aria-label="Điều hướng">
+        <a class="nav-btn" href="index.html" style="text-decoration:none;">Làm bài thi</a>
+        <a class="nav-btn" href="vocab.html" style="text-decoration:none;">Từ vựng HSK 3.0</a>
+        <a class="nav-btn active" href="grammar.html" style="text-decoration:none;">Ngữ pháp HSK 3.0</a>
+        <a class="nav-btn" href="hanzi.html" style="text-decoration:none;">Chữ Hán</a>
+        <a class="nav-btn" href="teacher.html" style="text-decoration:none;">Giáo viên →</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content no-print">
+    <!-- Overview Table -->
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <h1>Thư viện Ngữ pháp HSK 3.0 (HSK 1 – HSK 7–9)</h1>
+          <p class="muted">Tra cứu công thức, cách dùng tiếng Việt, ví dụ có phát âm và lỗi thường gặp của người Việt.</p>
+        </div>
+        <span class="pill-count" id="grammar-total-pill">Đang tải...</span>
+      </div>
+
+      <div class="table-wrap">
+        <table class="grade-table">
+          <thead>
+            <tr>
+              <th>Cấp độ</th>
+              <th>Số điểm ngữ pháp</th>
+              <th>Tích lũy</th>
+              <th>Hành động</th>
+            </tr>
+          </thead>
+          <tbody id="grammar-syllabus-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Filter & List -->
+    <section class="card">
+      <div class="section-head">
+        <div class="actions-row">
+          <h2 id="grammar-filter-heading">Danh sách điểm ngữ pháp</h2>
+          <span class="muted" id="grammar-filter-summary"></span>
+        </div>
+        <a id="btn-practice-grammar-level" class="btn btn-primary btn-sm" href="index.html?practice_level=1&practice_skill=grammar" style="text-decoration:none;">
+          Luyện bài tập Ngữ pháp →
+        </a>
+      </div>
+
+      <div class="bank-filters">
+        <select id="grammar-level" class="input input-sm">
+          <option value="HSK 1" selected>HSK 1</option>
+          <option value="HSK 2">HSK 2</option>
+          <option value="HSK 3">HSK 3</option>
+          <option value="HSK 4">HSK 4</option>
+          <option value="HSK 5">HSK 5</option>
+          <option value="HSK 6">HSK 6</option>
+          <option value="HSK 7-9">HSK 7–9</option>
+          <option value="all">Tất cả (HSK 1 – 7–9)</option>
+        </select>
+
+        <select id="grammar-category" class="input input-sm">
+          <option value="all">Tất cả 8 nhóm ngữ pháp</option>
+          <option value="Từ loại (词类)">1. Từ loại (词类)</option>
+          <option value="Thành phần câu (句子成分)">2. Thành phần câu (句子成分)</option>
+          <option value="Các loại câu (句子类型)">3. Các loại câu (句子类型)</option>
+          <option value="Cấu trúc câu đặc biệt (特殊句式)">4. Cấu trúc câu đặc biệt (特殊句式)</option>
+          <option value="Bổ ngữ (补语)">5. Bổ ngữ (补语)</option>
+          <option value="Trợ từ và thể (助词、体)">6. Trợ từ và thể (助词、体)</option>
+          <option value="Liên từ và câu phức (关联词、复句)">7. Liên từ và câu phức (关联词、复句)</option>
+          <option value="Cấu trúc biểu đạt đặc biệt (特殊表达法)">8. Cấu trúc biểu đạt đặc biệt (特殊表达法)</option>
+        </select>
+
+        <input type="text" id="grammar-search" class="input input-sm" placeholder="Tìm tên cấu trúc, công thức, chữ Hán..." />
+      </div>
+
+      <div id="grammar-list" class="questions-stack"></div>
+
+      <div id="grammar-load-more-wrap" class="hidden" style="text-align:center; margin-top:16px;">
+        <button class="btn btn-secondary btn-sm" id="btn-grammar-load-more">Xem thêm điểm ngữ pháp</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="supabase-config.js"></script>
+  <script src="grammar.js"></script>
+</body>
+</html>

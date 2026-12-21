@@ -17,12 +17,15 @@
         <div class="brand-mark">汉</div>
         <div>
           <div class="brand-title">HSK Studio</div>
-          <div class="brand-sub">Cổng Học viên • Chấm điểm trên máy chủ</div>
+          <div class="brand-sub">Cổng Học viên</div>
         </div>
       </a>
 
       <nav class="nav-tabs" aria-label="Điều hướng">
         <button class="nav-btn active" data-tab="student">Làm bài thi</button>
+        <a class="nav-btn" href="vocab.html" style="text-decoration:none;">Từ vựng HSK 3.0</a>
+        <a class="nav-btn" href="grammar.html" style="text-decoration:none;">Ngữ pháp HSK 3.0</a>
+        <a class="nav-btn" href="hanzi.html" style="text-decoration:none;">Chữ Hán</a>
         <button class="nav-btn" data-tab="history">Lịch sử</button>
         <a class="nav-btn" href="teacher.html" style="text-decoration:none;">Giáo viên →</a>
       </nav>
@@ -38,7 +41,6 @@
             <h2>Vào phòng thi bằng Mã đề của Giáo viên</h2>
             <p class="muted">Nhập mã đề (ví dụ: <code>hsk2-ab12cd</code>) hoặc mở trực tiếp link do giáo viên gửi.</p>
           </div>
-          <span class="badge badge-green">Bảo mật đáp án trên Server</span>
         </div>
         <div class="shared-start-row" style="max-width:100%;">
           <input type="text" id="exam-code-input" class="input" placeholder="Nhập mã đề thi..." />
@@ -75,18 +77,20 @@
             <h1>Tự luyện tập HSK (Ngẫu nhiên)</h1>
             <p class="muted">Hệ thống lấy đề ngẫu nhiên từ máy chủ và chấm điểm tự động sau khi nộp bài.</p>
           </div>
-          <span class="pill-count">HSK 1 – HSK 4</span>
+          <span class="pill-count">HSK 1 – HSK 6</span>
         </div>
 
         <div class="form-grid">
           <div class="field">
             <label for="filter-level">Cấp độ HSK</label>
             <select id="filter-level" class="input">
-              <option value="all">Tất cả (HSK 1 – HSK 4)</option>
+              <option value="all">Tất cả (HSK 1 – HSK 6)</option>
               <option value="1">HSK 1 (Cơ bản)</option>
               <option value="2">HSK 2 (Sơ cấp)</option>
               <option value="3">HSK 3 (Sơ trung cấp)</option>
               <option value="4">HSK 4 (Trung cấp)</option>
+              <option value="5">HSK 5 (Trung cao cấp)</option>
+              <option value="6">HSK 6 (Cao cấp)</option>
             </select>
           </div>
 

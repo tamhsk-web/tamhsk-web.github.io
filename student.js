@@ -145,7 +145,7 @@
       return;
     }
 
-    const levelLabel = levelVal === "all" ? "HSK 1–4" : `HSK ${levelVal}`;
+    const levelLabel = levelVal === "all" ? "HSK 1–6" : `HSK ${levelVal}`;
     const skillLabel = skillVal === "all" ? "Tổng hợp" : SKILL_LABELS[skillVal];
 
     startQuiz({
@@ -470,10 +470,16 @@
     showToast("Đã xóa lịch sử trên thiết bị này.");
   });
 
-  // Auto-load if URL has ?exam=slug
+  // Auto-load if URL has ?exam=slug or ?practice_level=X&practice_skill=grammar
   const params = new URLSearchParams(window.location.search);
   const examSlug = params.get("exam");
+  const pLevel = params.get("practice_level");
+  const pSkill = params.get("practice_skill");
   if (examSlug) {
     loadExamBySlug(examSlug);
+  } else if (pLevel || pSkill) {
+    if (pLevel) document.getElementById("filter-level").value = pLevel;
+    if (pSkill) document.getElementById("filter-skill").value = pSkill;
+    document.getElementById("btn-start-practice").click();
   }
 })();

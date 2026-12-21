@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HSK Studio — Học Chữ Hán (汉字): Bộ Thủ, Thứ Tự Nét &amp; Tập Viết</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5.0/dist/hanzi-writer.min.js"></script>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="container topbar-inner">
+      <a class="brand" href="index.html" style="text-decoration:none; color:inherit;">
+        <div class="brand-mark">字</div>
+        <div>
+          <div class="brand-title">HSK Studio — Chữ Hán (汉字)</div>
+          <div class="brand-sub">Bộ thủ, thứ tự nét, cấu tạo chữ &amp; tập viết tương tác</div>
+        </div>
+      </a>
+
+      <nav class="nav-tabs" aria-label="Điều hướng">
+        <a class="nav-btn" href="index.html" style="text-decoration:none;">Làm bài thi</a>
+        <a class="nav-btn" href="vocab.html" style="text-decoration:none;">Từ vựng HSK 3.0</a>
+        <a class="nav-btn" href="grammar.html" style="text-decoration:none;">Ngữ pháp HSK 3.0</a>
+        <a class="nav-btn active" href="hanzi.html" style="text-decoration:none;">Chữ Hán</a>
+        <a class="nav-btn" href="teacher.html" style="text-decoration:none;">Giáo viên →</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content no-print">
+    <!-- Interactive Stroke Animation & Writing Practice Workspace -->
+    <section class="card" id="hanzi-studio">
+      <div class="section-head">
+        <div>
+          <h1>Phòng tập viết &amp; phân tích Chữ Hán</h1>
+          <p class="muted">Chọn chữ ở danh sách bên dưới hoặc nhập nhanh 1 chữ Hán bất kỳ để xem thứ tự nét và tập viết trực tiếp.</p>
+        </div>
+        <div class="actions-row">
+          <input type="text" id="quick-char-input" class="input input-sm zh" maxlength="2" style="width:130px;" placeholder="Nhập 1 chữ..." />
+          <button class="btn btn-secondary btn-sm" id="btn-quick-char">Xem nét viết</button>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns: 240px 1fr; gap:22px; align-items:start;" class="hanzi-workspace-grid">
+        <!-- Left: Tianzige Writer Box -->
+        <div style="text-align:center;">
+          <div id="hanzi-writer-box" style="width:220px; height:220px; margin:0 auto 12px; border:2px solid var(--primary); border-radius:12px; background:#fff; position:relative; overflow:hidden; touch-action:none;">
+            <svg width="220" height="220" style="position:absolute; inset:0; pointer-events:none;">
+              <line x1="0" y1="0" x2="220" y2="220" stroke="#eee5d8" stroke-dasharray="4 4" />
+              <line x1="220" y1="0" x2="0" y2="220" stroke="#eee5d8" stroke-dasharray="4 4" />
+              <line x1="110" y1="0" x2="110" y2="220" stroke="#e6ded2" stroke-dasharray="4 4" />
+              <line x1="0" y1="110" x2="220" y2="110" stroke="#e6ded2" stroke-dasharray="4 4" />
+            </svg>
+            <div id="hanzi-writer-target" style="position:relative; z-index:2; width:220px; height:220px;"></div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <button class="btn btn-primary btn-sm btn-block" id="btn-animate-strokes">▶ Xem thứ tự nét viết</button>
+            <button class="btn btn-secondary btn-sm btn-block" id="btn-quiz-strokes">✍️ Tập viết chấm nét</button>
+            <div class="two-col-btns">
+              <button class="btn btn-ghost btn-sm" id="btn-toggle-outline">Ẩn nét mờ</button>
+              <button class="btn btn-ghost btn-sm" id="btn-speak-char">🔊 Phát âm</button>
+            </div>
+          </div>
+          <p id="quiz-status-hint" class="tiny-hint" style="margin-top:8px; min-height:18px;"></p>
+        </div>
+
+        <!-- Right: Character Details -->
+        <div>
+          <div class="q-tags" style="margin-bottom:10px;">
+            <span class="badge badge-red" id="hz-level">HSK 1</span>
+            <span class="badge badge-amber" id="hz-radical">Bộ thủ: —</span>
+            <span class="badge badge-gray" id="hz-strokes">— nét</span>
+          </div>
+
+          <div style="display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; margin-bottom:10px;">
+            <span id="hz-char" class="zh" style="font-size:44px; font-weight:700; line-height:1.1;">休</span>
+            <span id="hz-pinyin" style="font-size:20px; color:var(--primary); font-weight:600;">xiū</span>
+            <span id="hz-hanviet" class="badge badge-green" style="font-size:13px;">Hán Việt: Hưu</span>
+          </div>
+
+          <div style="margin-bottom:10px; font-size:15px;">
+            <strong>Ý nghĩa:</strong> <span id="hz-meaning">Nghỉ ngơi, dừng lại</span>
+          </div>
+
+          <div class="q-explain" style="margin-top:0; margin-bottom:10px;">
+            <strong>Cấu tạo chữ &amp; Mẹo nhớ:</strong>
+            <div id="hz-structure" style="margin-top:4px;">—</div>
+          </div>
+
+          <div id="hz-words-box" style="padding:10px 12px; border:1px solid var(--border); border-radius:10px; font-size:14px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <strong>Từ ghép tiêu biểu:</strong>
+              <button class="btn-speak" type="button" id="btn-speak-words">🔊 Đọc từ ghép</button>
+            </div>
+            <div id="hz-words" class="zh" style="margin-top:4px;">—</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Filter & Character Grid -->
+    <section class="card">
+      <div class="section-head">
+        <div>
+          <h2>Kho Chữ Hán HSK 3.0 (<span id="hanzi-total-count">0</span>)</h2>
+          <p class="muted">Bấm vào bất kỳ chữ Hán nào để xem bộ thủ, cấu tạo, thứ tự nét và tập viết ở khung trên.</p>
+        </div>
+        <span class="muted" id="hanzi-filter-summary"></span>
+      </div>
+
+      <div class="bank-filters">
+        <select id="hanzi-level" class="input input-sm">
+          <option value="all">Tất cả cấp độ (HSK 1 – 7–9)</option>
+          <option value="HSK 1">HSK 1</option>
+          <option value="HSK 2">HSK 2</option>
+          <option value="HSK 3">HSK 3</option>
+          <option value="HSK 4">HSK 4</option>
+          <option value="HSK 5">HSK 5</option>
+          <option value="HSK 6">HSK 6</option>
+          <option value="HSK 7-9">HSK 7–9</option>
+        </select>
+
+        <select id="hanzi-radical" class="input input-sm">
+          <option value="all">Mọi bộ thủ</option>
+        </select>
+
+        <input type="text" id="hanzi-search" class="input input-sm" placeholder="Tìm chữ Hán, Pinyin, Hán Việt, nghĩa..." />
+      </div>
+
+      <div id="hanzi-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap:10px;"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="supabase-config.js"></script>
+  <script src="hanzi.js"></script>
+</body>
+</html>

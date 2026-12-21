@@ -884,8 +884,9 @@ code {
 
 @media (max-width: 640px) {
   .form-grid,
-  .options-grid {
-    grid-template-columns: 1fr;
+  .options-grid,
+  .hanzi-workspace-grid {
+    grid-template-columns: 1fr !important;
   }
   .field-span-2 {
     grid-column: span 1;

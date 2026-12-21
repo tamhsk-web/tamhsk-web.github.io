@@ -18,6 +18,9 @@
     document.getElementById("auth-section").classList.toggle("hidden", isAuth);
     document.getElementById("tab-builder").classList.toggle("hidden", !isAuth);
     document.getElementById("tab-exams").classList.toggle("hidden", !isAuth);
+    document.getElementById("tab-vocab-mgr").classList.toggle("hidden", !isAuth);
+    document.getElementById("tab-grammar-mgr").classList.toggle("hidden", !isAuth);
+    document.getElementById("tab-hanzi-mgr").classList.toggle("hidden", !isAuth);
     document.getElementById("btn-logout").classList.toggle("hidden", !isAuth);
 
     if (isAuth) {
@@ -246,6 +249,108 @@
     selectedIds = [];
     document.getElementById("share-link-box").classList.add("hidden");
     renderTeacherBank();
+  });
+
+  // Bulk Import Excel / CSV
+  document.getElementById("btn-download-template").addEventListener("click", () => {
+    const header = ["level", "skill", "passage", "prompt", "zh", "pinyin", "opt_a", "opt_b", "opt_c", "opt_d", "answer", "explain"];
+    const sample1 = [1, "vocab", "", "Chọn nghĩa đúng của từ:", "朋友", "péngyou", "Bạn bè", "Giáo viên", "Học sinh", "Bác sĩ", "A", "朋友 (péngyou) nghĩa là bạn bè."];
+    const sample2 = [2, "fill", "", "Chọn từ điền vào chỗ trống:", "我___去过北京。", "Wǒ ___ qùguo Běijīng.", "不", "没", "很", "也", "B", "Phủ định của V+过 dùng 没."];
+    const rows = [header, sample1, sample2]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob(["\uFEFF" + rows], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "mau-nhap-cau-hoi-hsk.csv";
+    a.click();
+    showToast("Đã tải file mẫu CSV (mở được bằng Excel).");
+  });
+
+  document.getElementById("input-import-excel").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file || !currentUser) return;
+
+    if (typeof window.XLSX === "undefined") {
+      showToast("Không tải được thư viện đọc Excel. Vui lòng tải lại trang.");
+      return;
+    }
+
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = window.XLSX.read(buf, { type: "array" });
+      const firstSheet = wb.Sheets[wb.SheetNames[0]];
+      const rawRows = window.XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+
+      if (!rawRows || rawRows.length === 0) {
+        showToast("File không có dữ liệu câu hỏi.");
+        return;
+      }
+
+      const VALID_SKILLS = new Set(["vocab", "fill", "grammar", "reading"]);
+      const ANSWER_MAP = { A: 0, B: 1, C: 2, D: 3, "0": 0, "1": 1, "2": 2, "3": 3 };
+      const toInsert = [];
+
+      for (const r of rawRows) {
+        const level = parseInt(r.level ?? r.HSK ?? r.cap_do ?? 1, 10);
+        const skillRaw = String(r.skill ?? r.dang_bai ?? "vocab").trim().toLowerCase();
+        const skill = VALID_SKILLS.has(skillRaw) ? skillRaw : "vocab";
+        const passage = String(r.passage ?? r.doan_van ?? "").trim() || null;
+        const prompt = String(r.prompt ?? r.cau_hoi ?? "Chọn đáp án đúng:").trim() || "Chọn đáp án đúng:";
+        const zh = String(r.zh ?? r.tieng_trung ?? "").trim() || null;
+        const pinyin = String(r.pinyin ?? "").trim() || null;
+        const optA = String(r.opt_a ?? r.A ?? r.a ?? "").trim();
+        const optB = String(r.opt_b ?? r.B ?? r.b ?? "").trim();
+        const optC = String(r.opt_c ?? r.C ?? r.c ?? "").trim();
+        const optD = String(r.opt_d ?? r.D ?? r.d ?? "").trim();
+        const ansKey = String(r.answer ?? r.dap_an ?? "A").trim().toUpperCase();
+        const answer = ansKey in ANSWER_MAP ? ANSWER_MAP[ansKey] : 0;
+        const explain = String(r.explain ?? r.giai_thich ?? "").trim() || "Đáp án do giáo viên thiết lập.";
+
+        if (!optA || !optB || !optC || !optD) continue;
+        if (Number.isNaN(level) || level < 1 || level > 6) continue;
+
+        toInsert.push({
+          owner_id: currentUser.id,
+          is_system: false,
+          level,
+          skill,
+          passage,
+          prompt,
+          zh,
+          pinyin,
+          options: [optA, optB, optC, optD],
+          answer,
+          explain
+        });
+      }
+
+      if (toInsert.length === 0) {
+        showToast("Không có dòng hợp lệ nào. Hãy kiểm tra tên cột theo file mẫu.");
+        return;
+      }
+
+      showToast(`Đang nạp ${toInsert.length} câu hỏi lên máy chủ...`);
+      // Insert in chunks of 100
+      let insertedCount = 0;
+      for (let i = 0; i < toInsert.length; i += 100) {
+        const chunk = toInsert.slice(i, i + 100);
+        const { error } = await sb.from("questions").insert(chunk);
+        if (error) {
+          showToast(`Lỗi khi nạp dòng ${i + 1}: ` + error.message);
+          break;
+        }
+        insertedCount += chunk.length;
+      }
+
+      if (insertedCount > 0) {
+        showToast(`Đã nhập thành công ${insertedCount} câu hỏi lên máy chủ!`);
+        await loadQuestionBank();
+      }
+    } catch (err) {
+      showToast("Lỗi đọc file Excel/CSV: " + (err.message || err));
+    }
   });
 
   // Custom Question
@@ -615,6 +720,400 @@
     a.download = `bang-diem-${exam.title.toLowerCase().replace(/\s+/g, "-")}.csv`;
     a.click();
     showToast("Đã tải file bảng điểm CSV!");
+  });
+
+  // ==================== HSK 3.0 VOCABULARY MANAGER ====================
+  document.getElementById("btn-save-vocab").addEventListener("click", async () => {
+    if (!currentUser) return;
+    const hanzi = document.getElementById("vm-hanzi").value.trim();
+    const pinyin = document.getElementById("vm-pinyin").value.trim();
+    const pos = document.getElementById("vm-pos").value.trim();
+    const level = document.getElementById("vm-level").value;
+    const meaning_vi = document.getElementById("vm-meaning").value.trim();
+    const example_zh = document.getElementById("vm-ex-zh").value.trim() || null;
+    const example_pinyin = document.getElementById("vm-ex-pinyin").value.trim() || null;
+    const example_vi = document.getElementById("vm-ex-vi").value.trim() || null;
+
+    if (!hanzi || !pinyin || !meaning_vi) {
+      showToast("Vui lòng nhập ít nhất Chữ Hán, Pinyin và Nghĩa tiếng Việt.");
+      return;
+    }
+
+    const { error } = await sb.from("hsk3_vocabulary").upsert(
+      {
+        hanzi,
+        pinyin,
+        pos,
+        meaning_vi,
+        example_zh,
+        example_pinyin,
+        example_vi,
+        level,
+        is_system: false,
+        owner_id: currentUser.id
+      },
+      { onConflict: "hanzi,level" }
+    );
+
+    if (error) {
+      showToast("Lỗi lưu từ vựng: " + error.message);
+      return;
+    }
+
+    ["vm-hanzi", "vm-pinyin", "vm-pos", "vm-meaning", "vm-ex-zh", "vm-ex-pinyin", "vm-ex-vi"].forEach(
+      (id) => (document.getElementById(id).value = "")
+    );
+    showToast("Đã lưu từ vựng HSK 3.0 lên máy chủ!");
+  });
+
+  document.getElementById("btn-download-vocab-template").addEventListener("click", () => {
+    const header = ["hanzi", "pinyin", "pos", "meaning_vi", "example_zh", "example_pinyin", "example_vi", "level"];
+    const sample1 = ["体贴", "tǐtiē", "动词", "Chu đáo, tâm lý", "他很体贴。", "Tā hěn tǐtiē.", "Anh ấy rất chu đáo.", "HSK 4"];
+    const sample2 = ["精益求精", "jīngyì-qiújīng", "成语", "Tốt rồi lại muốn tốt hơn nữa", "工匠精神的核心就是精益求精。", "Gōngjiàng jīngshén de héxīn jiùshì jīngyì-qiújīng.", "Cốt lõi của tinh thần nghệ nhân là không ngừng hoàn thiện.", "HSK 7-9"];
+    const csv =
+      "\uFEFF" +
+      [header, sample1, sample2]
+        .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+        .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "mau-tu-vung-hsk3-2025.csv";
+    a.click();
+    showToast("Đã tải file mẫu Từ vựng HSK 3.0 (8 cột chuẩn).");
+  });
+
+  document.getElementById("input-import-vocab-excel").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file || !currentUser || typeof window.XLSX === "undefined") return;
+
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = window.XLSX.read(buf, { type: "array" });
+      const rawRows = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
+      const VALID_LEVELS = new Set(["HSK 1", "HSK 2", "HSK 3", "HSK 4", "HSK 5", "HSK 6", "HSK 7-9"]);
+      const toUpsert = [];
+
+      for (const r of rawRows) {
+        const hanzi = String(r.hanzi ?? r["Chữ Hán"] ?? r.zh ?? "").trim();
+        const pinyin = String(r.pinyin ?? r["Pinyin"] ?? "").trim();
+        const pos = String(r.pos ?? r["Từ loại"] ?? "").trim();
+        const meaning_vi = String(r.meaning_vi ?? r["Nghĩa tiếng Việt"] ?? "").trim();
+        const example_zh = String(r.example_zh ?? r["Ví dụ"] ?? "").trim() || null;
+        const example_pinyin = String(r.example_pinyin ?? r["Pinyin ví dụ"] ?? "").trim() || null;
+        const example_vi = String(r.example_vi ?? r["Dịch ví dụ"] ?? "").trim() || null;
+        let lvl = String(r.level ?? r["Cấp độ"] ?? "HSK 1").trim().replace("–", "-");
+        if (/^[1-6]$/.test(lvl)) lvl = "HSK " + lvl;
+        if (lvl === "7-9" || lvl === "7" || lvl === "8" || lvl === "9") lvl = "HSK 7-9";
+
+        if (!hanzi || !pinyin || !meaning_vi || !VALID_LEVELS.has(lvl)) continue;
+        toUpsert.push({
+          hanzi,
+          pinyin,
+          pos,
+          meaning_vi,
+          example_zh,
+          example_pinyin,
+          example_vi,
+          level: lvl,
+          is_system: false,
+          owner_id: currentUser.id
+        });
+      }
+
+      if (toUpsert.length === 0) {
+        showToast("Không tìm thấy dòng hợp lệ. Hãy kiểm tra tên cột theo file mẫu.");
+        return;
+      }
+
+      showToast(`Đang nạp ${toUpsert.length} từ vựng HSK 3.0 lên máy chủ...`);
+      let done = 0;
+      for (let i = 0; i < toUpsert.length; i += 200) {
+        const chunk = toUpsert.slice(i, i + 200);
+        const { error } = await sb.from("hsk3_vocabulary").upsert(chunk, { onConflict: "hanzi,level" });
+        if (error) {
+          showToast(`Lỗi tại dòng ${i + 1}: ` + error.message);
+          break;
+        }
+        done += chunk.length;
+      }
+      if (done > 0) showToast(`Đã nhập thành công ${done} từ vựng HSK 3.0!`);
+    } catch (err) {
+      showToast("Lỗi đọc file Excel/CSV: " + (err.message || err));
+    }
+  });
+
+  // ==================== HSK 3.0 GRAMMAR MANAGER ====================
+  document.getElementById("btn-save-grammar").addEventListener("click", async () => {
+    if (!currentUser) return;
+    const level = document.getElementById("gm-level").value;
+    const category = document.getElementById("gm-category").value.trim() || "Cấu trúc câu";
+    const title = document.getElementById("gm-title").value.trim();
+    const formula = document.getElementById("gm-formula").value.trim();
+    const usage_vi = document.getElementById("gm-usage").value.trim();
+    const example_zh = document.getElementById("gm-ex-zh").value.trim();
+    const example_pinyin = document.getElementById("gm-ex-pinyin").value.trim();
+    const example_vi = document.getElementById("gm-ex-vi").value.trim();
+    const common_mistake = document.getElementById("gm-mistake").value.trim() || null;
+
+    if (!title || !formula || !usage_vi || !example_zh || !example_pinyin || !example_vi) {
+      showToast("Vui lòng nhập đầy đủ các trường bắt buộc (*).");
+      return;
+    }
+
+    const { error } = await sb.from("hsk3_grammar").insert({
+      level,
+      category,
+      title,
+      formula,
+      usage_vi,
+      example_zh,
+      example_pinyin,
+      example_vi,
+      common_mistake,
+      is_system: false,
+      owner_id: currentUser.id
+    });
+
+    if (error) {
+      showToast("Lỗi lưu ngữ pháp: " + error.message);
+      return;
+    }
+
+    ["gm-title", "gm-formula", "gm-usage", "gm-ex-zh", "gm-ex-pinyin", "gm-ex-vi", "gm-mistake"].forEach(
+      (id) => (document.getElementById(id).value = "")
+    );
+    showToast("Đã lưu điểm ngữ pháp HSK 3.0 lên máy chủ!");
+  });
+
+  document.getElementById("btn-download-grammar-template").addEventListener("click", () => {
+    const header = ["level", "category", "title", "formula", "usage_vi", "example_zh", "example_pinyin", "example_vi", "common_mistake"];
+    const sample1 = [
+      "HSK 3",
+      "Cấu trúc câu đặc biệt (特殊句式)",
+      "Câu chữ 把 (把字句)",
+      "S + 把 + O + V + thành phần khác",
+      "Nhấn mạnh tác động làm thay đổi vị trí hoặc trạng thái của tân ngữ xác định.",
+      "请你把桌上的书递给我。",
+      "Qǐng nǐ bǎ zhuō shàng de shū dì gěi wǒ.",
+      "Làm ơn đưa quyển sách trên bàn cho tôi.",
+      "Phủ định 没/不 phải đặt trước 把, không đặt sau 把."
+    ];
+    const csv =
+      "\uFEFF" +
+      [header, sample1]
+        .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+        .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "mau-ngu-phap-hsk3.csv";
+    a.click();
+    showToast("Đã tải file mẫu Ngữ pháp HSK 3.0.");
+  });
+
+  document.getElementById("input-import-grammar-excel").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file || !currentUser || typeof window.XLSX === "undefined") return;
+
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = window.XLSX.read(buf, { type: "array" });
+      const rawRows = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
+      const VALID_LEVELS = new Set(["HSK 1", "HSK 2", "HSK 3", "HSK 4", "HSK 5", "HSK 6", "HSK 7-9"]);
+      const toInsert = [];
+
+      for (const r of rawRows) {
+        let lvl = String(r.level ?? r["Cấp độ"] ?? "HSK 1").trim().replace("–", "-");
+        if (/^[1-6]$/.test(lvl)) lvl = "HSK " + lvl;
+        if (lvl === "7-9" || lvl === "7" || lvl === "8" || lvl === "9") lvl = "HSK 7-9";
+
+        const category = String(r.category ?? r["Nhóm ngữ pháp"] ?? "Cấu trúc câu").trim() || "Cấu trúc câu";
+        const title = String(r.title ?? r["Tên điểm ngữ pháp"] ?? "").trim();
+        const formula = String(r.formula ?? r["Công thức"] ?? "").trim();
+        const usage_vi = String(r.usage_vi ?? r["Cách dùng"] ?? "").trim();
+        const example_zh = String(r.example_zh ?? r["Ví dụ"] ?? "").trim();
+        const example_pinyin = String(r.example_pinyin ?? r["Pinyin ví dụ"] ?? "").trim();
+        const example_vi = String(r.example_vi ?? r["Dịch ví dụ"] ?? "").trim();
+        const common_mistake = String(r.common_mistake ?? r["Lưu ý"] ?? "").trim() || null;
+
+        if (!VALID_LEVELS.has(lvl) || !title || !formula || !usage_vi || !example_zh) continue;
+        toInsert.push({
+          level: lvl,
+          category,
+          title,
+          formula,
+          usage_vi,
+          example_zh,
+          example_pinyin: example_pinyin || "",
+          example_vi: example_vi || "",
+          common_mistake,
+          is_system: false,
+          owner_id: currentUser.id
+        });
+      }
+
+      if (toInsert.length === 0) {
+        showToast("Không có dòng hợp lệ nào. Hãy kiểm tra tên cột theo file mẫu.");
+        return;
+      }
+
+      showToast(`Đang nạp ${toInsert.length} điểm ngữ pháp lên máy chủ...`);
+      let done = 0;
+      for (let i = 0; i < toInsert.length; i += 100) {
+        const chunk = toInsert.slice(i, i + 100);
+        const { error } = await sb.from("hsk3_grammar").insert(chunk);
+        if (error) {
+          showToast(`Lỗi tại dòng ${i + 1}: ` + error.message);
+          break;
+        }
+        done += chunk.length;
+      }
+      if (done > 0) showToast(`Đã nhập thành công ${done} điểm ngữ pháp HSK 3.0!`);
+    } catch (err) {
+      showToast("Lỗi đọc file Excel/CSV: " + (err.message || err));
+    }
+  });
+
+  // ==================== HSK 3.0 HANZI MANAGER ====================
+  document.getElementById("btn-save-hanzi").addEventListener("click", async () => {
+    if (!currentUser) return;
+    const rawChar = document.getElementById("hm-char").value.trim();
+    const match = rawChar.match(/[\u4e00-\u9fff]/);
+    const char = match ? match[0] : "";
+    const pinyin = document.getElementById("hm-pinyin").value.trim();
+    const han_viet = document.getElementById("hm-hanviet").value.trim();
+    const level = document.getElementById("hm-level").value;
+    const radical = document.getElementById("hm-radical").value.trim();
+    const stroke_count = Math.max(1, parseInt(document.getElementById("hm-strokes").value, 10) || 1);
+    const meaning_vi = document.getElementById("hm-meaning").value.trim();
+    const structure = document.getElementById("hm-structure").value.trim();
+    const words = document.getElementById("hm-words").value.trim() || null;
+
+    if (!char || !pinyin || !meaning_vi) {
+      showToast("Vui lòng nhập ít nhất 1 Chữ Hán, Pinyin và Nghĩa tiếng Việt.");
+      return;
+    }
+
+    const { error } = await sb.from("hsk3_hanzi").upsert(
+      {
+        char,
+        pinyin,
+        han_viet,
+        level,
+        radical,
+        stroke_count,
+        meaning_vi,
+        structure,
+        words,
+        is_system: false,
+        owner_id: currentUser.id
+      },
+      { onConflict: "char" }
+    );
+
+    if (error) {
+      showToast("Lỗi lưu chữ Hán: " + error.message);
+      return;
+    }
+
+    ["hm-char", "hm-pinyin", "hm-hanviet", "hm-radical", "hm-meaning", "hm-structure", "hm-words"].forEach(
+      (id) => (document.getElementById(id).value = "")
+    );
+    showToast("Đã lưu chữ Hán lên máy chủ!");
+  });
+
+  document.getElementById("btn-download-hanzi-template").addEventListener("click", () => {
+    const header = ["char", "pinyin", "han_viet", "meaning_vi", "radical", "stroke_count", "structure", "words", "level"];
+    const sample1 = [
+      "休",
+      "xiū",
+      "Hưu",
+      "Nghỉ ngơi, dừng lại",
+      "亻 (Nhân đứng)",
+      6,
+      "Trái – Phải (左右结构): 亻 (người) + 木 (cây) → người tựa gốc cây nghỉ ngơi.",
+      "休息 (nghỉ ngơi), 休假 (nghỉ phép)",
+      "HSK 1"
+    ];
+    const csv =
+      "\uFEFF" +
+      [header, sample1]
+        .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+        .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "mau-chu-han-hsk3.csv";
+    a.click();
+    showToast("Đã tải file mẫu Chữ Hán HSK 3.0.");
+  });
+
+  document.getElementById("input-import-hanzi-excel").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file || !currentUser || typeof window.XLSX === "undefined") return;
+
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = window.XLSX.read(buf, { type: "array" });
+      const rawRows = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
+      const VALID_LEVELS = new Set(["HSK 1", "HSK 2", "HSK 3", "HSK 4", "HSK 5", "HSK 6", "HSK 7-9"]);
+      const toUpsert = [];
+
+      for (const r of rawRows) {
+        const rawC = String(r.char ?? r["Chữ Hán"] ?? r.hanzi ?? "").trim();
+        const m = rawC.match(/[\u4e00-\u9fff]/);
+        const char = m ? m[0] : "";
+        const pinyin = String(r.pinyin ?? r["Pinyin"] ?? "").trim();
+        const han_viet = String(r.han_viet ?? r["Âm Hán Việt"] ?? "").trim();
+        const meaning_vi = String(r.meaning_vi ?? r["Nghĩa tiếng Việt"] ?? "").trim();
+        const radical = String(r.radical ?? r["Bộ thủ"] ?? "").trim();
+        const stroke_count = Math.max(1, parseInt(r.stroke_count ?? r["Số nét"] ?? 1, 10) || 1);
+        const structure = String(r.structure ?? r["Cấu tạo chữ"] ?? "").trim();
+        const words = String(r.words ?? r["Từ ghép"] ?? "").trim() || null;
+        let lvl = String(r.level ?? r["Cấp độ"] ?? "HSK 1").trim().replace("–", "-");
+        if (/^[1-6]$/.test(lvl)) lvl = "HSK " + lvl;
+        if (lvl === "7-9" || lvl === "7" || lvl === "8" || lvl === "9") lvl = "HSK 7-9";
+
+        if (!char || !pinyin || !meaning_vi || !VALID_LEVELS.has(lvl)) continue;
+        toUpsert.push({
+          char,
+          pinyin,
+          han_viet,
+          meaning_vi,
+          radical,
+          stroke_count,
+          structure,
+          words,
+          level: lvl,
+          is_system: false,
+          owner_id: currentUser.id
+        });
+      }
+
+      if (toUpsert.length === 0) {
+        showToast("Không có dòng hợp lệ nào. Hãy kiểm tra tên cột theo file mẫu.");
+        return;
+      }
+
+      showToast(`Đang nạp ${toUpsert.length} chữ Hán lên máy chủ...`);
+      let done = 0;
+      for (let i = 0; i < toUpsert.length; i += 200) {
+        const chunk = toUpsert.slice(i, i + 200);
+        const { error } = await sb.from("hsk3_hanzi").upsert(chunk, { onConflict: "char" });
+        if (error) {
+          showToast(`Lỗi tại dòng ${i + 1}: ` + error.message);
+          break;
+        }
+        done += chunk.length;
+      }
+      if (done > 0) showToast(`Đã nhập thành công ${done} chữ Hán HSK 3.0!`);
+    } catch (err) {
+      showToast("Lỗi đọc file Excel/CSV: " + (err.message || err));
+    }
   });
 
   // Init session check
