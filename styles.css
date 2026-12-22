@@ -1332,3 +1332,237 @@ code {
     grid-column: span 1;
   }
 }
+
+
+/* ==================== STUDENT SIDEBAR QUICK SETTINGS ==================== */
+.sidenav-settings-box {
+  margin: 8px 12px 10px;
+  padding: 10px 11px;
+  background: var(--bg-soft, #f7f4ef);
+  border: 1px solid var(--border, #e6dfd5);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidenav-settings-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted, #6f665d);
+  letter-spacing: 0.2px;
+}
+
+.sidenav-setting-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sidenav-setting-row label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text, #1f1b18);
+}
+
+.input-xs {
+  padding: 5px 8px;
+  font-size: 12.5px;
+  border-radius: 8px;
+  min-height: 30px;
+}
+
+.btn-xs {
+  padding: 5px 8px;
+  font-size: 12px;
+  border-radius: 8px;
+  min-height: 30px;
+  line-height: 1;
+}
+
+.sidenav-setting-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border, #e6dfd5);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text, #1f1b18);
+}
+
+.hsk-switch {
+  position: relative;
+  display: inline-block;
+  width: 38px;
+  height: 22px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.hsk-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.hsk-switch-slider {
+  position: absolute;
+  inset: 0;
+  background: #cfc6bc;
+  border-radius: 999px;
+  transition: background 0.2s ease;
+}
+
+.hsk-switch-slider::before {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  left: 3px;
+  top: 3px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transition: transform 0.2s ease;
+}
+
+.hsk-switch input:checked + .hsk-switch-slider {
+  background: var(--primary, #b9382c);
+}
+
+.hsk-switch input:checked + .hsk-switch-slider::before {
+  transform: translateX(16px);
+}
+
+
+/* ==================== BRAND ICON & TITLE HOVER GLOW ==================== */
+.brand {
+  border-radius: 12px;
+  transition: filter 0.25s ease;
+}
+
+.brand-mark {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.brand-mark::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
+  transform: translateX(-120%) rotate(15deg);
+  transition: transform 0.55s ease;
+  pointer-events: none;
+}
+
+.brand-title {
+  transition: color 0.25s ease, text-shadow 0.25s ease;
+}
+
+.brand:hover .brand-mark,
+.brand:focus-visible .brand-mark {
+  transform: translateY(-1px) scale(1.06);
+  box-shadow:
+    0 0 0 2.5px rgba(247, 215, 148, 0.92),
+    0 0 14px rgba(185, 56, 44, 0.58),
+    0 0 26px rgba(231, 76, 60, 0.35);
+}
+
+.brand:hover .brand-mark::after,
+.brand:focus-visible .brand-mark::after {
+  transform: translateX(120%) rotate(15deg);
+}
+
+.brand:hover .brand-title,
+.brand:focus-visible .brand-title {
+  color: var(--primary, #b9382c);
+  text-shadow:
+    0 0 10px rgba(185, 56, 44, 0.38),
+    0 0 20px rgba(247, 198, 110, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-mark,
+  .brand-mark::after,
+  .brand-title {
+    transition: none;
+  }
+}
+
+
+/* ==================== STUDENT AUTH MODAL ==================== */
+.hsk-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 16, 12, 0.52);
+  backdrop-filter: blur(3px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.hsk-modal-backdrop.hidden {
+  display: none;
+}
+
+.hsk-modal-card {
+  width: 100%;
+  max-width: 420px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, #e6dfd5);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
+}
+
+.hsk-modal-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  background: var(--bg-soft, #f7f4ef);
+  padding: 4px;
+  border-radius: 10px;
+  margin-bottom: 14px;
+}
+
+.hsk-mtab {
+  border: 0;
+  background: transparent;
+  padding: 7px 6px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted, #6f665d);
+  cursor: pointer;
+}
+
+.hsk-mtab.active {
+  background: #ffffff;
+  color: var(--primary, #b9382c);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.hsk-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+  color: var(--text-muted, #6f665d);
+  font-size: 12.5px;
+}
+
+.hsk-divider::before,
+.hsk-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border, #e6dfd5);
+}

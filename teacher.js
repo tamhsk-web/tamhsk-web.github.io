@@ -27,7 +27,28 @@
   document.getElementById("btn-close-drawer").addEventListener("click", closeDrawer);
   backdrop.addEventListener("click", closeDrawer);
 
-  function setSignedInUI(user) {
+  async function setSignedInUI(user) {
+    const authMsg = document.getElementById("auth-msg");
+    if (user) {
+      const { data: prof } = await sb
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (!prof || prof.role !== "teacher") {
+        currentUser = null;
+        document.getElementById("auth-section").classList.remove("hidden");
+        sidenav.classList.add("hidden");
+        mobileTopbar.classList.remove("is-authed");
+        document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+        if (authMsg) {
+          authMsg.textContent = "Tài khoản này là tài khoản Học viên, không có quyền truy cập Cổng Giáo viên.";
+        }
+        return;
+      }
+    }
+
     currentUser = user;
     const isAuth = Boolean(user);
 
@@ -37,6 +58,9 @@
     closeDrawer();
 
     if (isAuth) {
+      if (authMsg) authMsg.textContent = "";
+      const emailEl = document.getElementById("acc-current-email");
+      if (emailEl) emailEl.textContent = user.email || "—";
       switchTab("builder");
       loadQuestionBank();
       loadMyExams();
@@ -60,31 +84,8 @@
       return;
     }
     msg.textContent = "";
-    setSignedInUI(data.user);
-    showToast("Đăng nhập thành công!");
-  });
-
-  document.getElementById("btn-signup").addEventListener("click", async () => {
-    const email = document.getElementById("auth-email").value.trim();
-    const password = document.getElementById("auth-password").value;
-    const msg = document.getElementById("auth-msg");
-    if (!email || password.length < 6) {
-      msg.textContent = "Vui lòng nhập Email hợp lệ và Mật khẩu tối thiểu 6 ký tự.";
-      return;
-    }
-    msg.textContent = "Đang đăng ký tài khoản...";
-    const { data, error } = await sb.auth.signUp({ email, password });
-    if (error) {
-      msg.textContent = "Đăng ký thất bại: " + error.message;
-      return;
-    }
-    if (data.session) {
-      msg.textContent = "";
-      setSignedInUI(data.user);
-      showToast("Đăng ký và đăng nhập thành công!");
-    } else {
-      msg.textContent = "Đăng ký thành công! Vui lòng mở hộp thư Email để bấm link xác nhận, sau đó quay lại đăng nhập.";
-    }
+    await setSignedInUI(data.user);
+    if (currentUser) showToast("Đăng nhập thành công!");
   });
 
   document.getElementById("btn-logout").addEventListener("click", async () => {
@@ -1489,8 +1490,52 @@
   });
 
   // ==================== PANDA BUBBLE MANAGER ====================
+  async function loadPandaIntervalAdmin() {
+    if (!currentUser) return;
+    const inp = document.getElementById("panda-interval-sec");
+    if (!inp) return;
+    const { data, error } = await sb
+      .from("app_settings")
+      .select("value")
+      .eq("key", "mascot_interval_sec")
+      .maybeSingle();
+    if (!error && data && data.value) {
+      inp.value = data.value;
+    }
+  }
+
+  document.querySelectorAll("[data-interval-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const inp = document.getElementById("panda-interval-sec");
+      if (inp) inp.value = btn.dataset.intervalPreset;
+    });
+  });
+
+  const btnSaveInterval = document.getElementById("btn-save-panda-interval");
+  if (btnSaveInterval) {
+    btnSaveInterval.addEventListener("click", async () => {
+      if (!currentUser) return;
+      const inp = document.getElementById("panda-interval-sec");
+      const sec = parseInt(inp.value, 10);
+      if (!Number.isFinite(sec) || sec < 5 || sec > 300) {
+        showToast("Vui lòng nhập thời gian từ 5 đến 300 giây.");
+        return;
+      }
+      const { error } = await sb
+        .from("app_settings")
+        .upsert({ key: "mascot_interval_sec", value: String(sec), updated_at: new Date().toISOString() }, { onConflict: "key" });
+      if (error) {
+        showToast("Lỗi lưu thời gian: " + error.message);
+        return;
+      }
+      showToast(`Đã lưu thời gian nghỉ giữa các lượt hoạt ảnh: ${sec} giây!`);
+      if (window.hskReloadPandaSettings) window.hskReloadPandaSettings();
+    });
+  }
+
   async function loadPandaMessagesAdmin() {
     if (!currentUser) return;
+    loadPandaIntervalAdmin();
     const { data, error } = await sb
       .from("panda_messages")
       .select("id, text, is_active, created_at")
@@ -1561,6 +1606,55 @@
   });
 
   document.getElementById("btn-refresh-panda").addEventListener("click", loadPandaMessagesAdmin);
+
+  // ==================== TEACHER ACCOUNT MANAGER ====================
+  const btnChangeEmail = document.getElementById("btn-change-email");
+  if (btnChangeEmail) {
+    btnChangeEmail.addEventListener("click", async () => {
+      if (!currentUser) return;
+      const newEmail = document.getElementById("acc-new-email").value.trim();
+      if (!newEmail || !newEmail.includes("@")) {
+        showToast("Vui lòng nhập địa chỉ Email hợp lệ.");
+        return;
+      }
+      if (newEmail.toLowerCase() === (currentUser.email || "").toLowerCase()) {
+        showToast("Email mới đang trùng với Email hiện tại.");
+        return;
+      }
+      const { error } = await sb.auth.updateUser({ email: newEmail });
+      if (error) {
+        showToast("Lỗi đổi Email: " + error.message);
+        return;
+      }
+      document.getElementById("acc-new-email").value = "";
+      showToast("Đã gửi thư xác nhận đổi Email! Vui lòng kiểm tra hộp thư để hoàn tất.");
+    });
+  }
+
+  const btnChangePass = document.getElementById("btn-change-password");
+  if (btnChangePass) {
+    btnChangePass.addEventListener("click", async () => {
+      if (!currentUser) return;
+      const p1 = document.getElementById("acc-new-pass").value;
+      const p2 = document.getElementById("acc-confirm-pass").value;
+      if (p1.length < 6) {
+        showToast("Mật khẩu mới phải có tối thiểu 6 ký tự.");
+        return;
+      }
+      if (p1 !== p2) {
+        showToast("Mật khẩu nhập lại không khớp.");
+        return;
+      }
+      const { error } = await sb.auth.updateUser({ password: p1 });
+      if (error) {
+        showToast("Lỗi đổi mật khẩu: " + error.message);
+        return;
+      }
+      document.getElementById("acc-new-pass").value = "";
+      document.getElementById("acc-confirm-pass").value = "";
+      showToast("Đã đổi mật khẩu thành công!");
+    });
+  }
 
   // Init session check
   sb.auth.getSession().then(({ data }) => {

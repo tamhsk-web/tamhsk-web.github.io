@@ -13,6 +13,8 @@
   ];
 
   let messages = [...FALLBACK_MSGS];
+  let mascotIntervalSec = 22;
+  let mascotsEnabled = localStorage.getItem("hsk_mascots_enabled") !== "off";
 
   async function loadPandaMessages() {
     try {
@@ -27,7 +29,26 @@
       }
     } catch {}
   }
+
+  async function loadPandaSettings() {
+    try {
+      if (!window.sb) return;
+      const { data, error } = await window.sb
+        .from("app_settings")
+        .select("value")
+        .eq("key", "mascot_interval_sec")
+        .maybeSingle();
+      if (!error && data && data.value !== undefined) {
+        const parsed = parseInt(data.value, 10);
+        if (Number.isFinite(parsed) && parsed >= 5 && parsed <= 300) {
+          mascotIntervalSec = parsed;
+        }
+      }
+    } catch {}
+  }
+
   window.hskReloadPandaMessages = loadPandaMessages;
+  window.hskReloadPandaSettings = loadPandaSettings;
 
   const ROSTER = [
     { id: "yasuo", name: "Yasuo", img: "mascots/yasuo.png", faceDir: -1, color: "#2980b9", light: "#85c1e9", dark: "#1b4f72", soft: "#eef7fc" },
@@ -554,7 +575,11 @@
     } else {
       cancelAnimationFrame(rafId);
       rafId = null;
-      scheduleNextWave(18000 + Math.random() * 24000);
+      if (mascotsEnabled) {
+        const baseMs = mascotIntervalSec * 1000;
+        const jitterMs = baseMs * (0.85 + Math.random() * 0.3);
+        scheduleNextWave(jitterMs);
+      }
     }
   }
 
@@ -568,6 +593,7 @@
   }
 
   function startWave() {
+    if (!mascotsEnabled) return;
     interactedThisWave = false;
     const isDuo = firstWave || Math.random() < 0.65;
     firstWave = false;
@@ -587,9 +613,27 @@
 
   function scheduleNextWave(delayMs) {
     clearTimeout(nextWaveTimer);
+    if (!mascotsEnabled) return;
     nextWaveTimer = setTimeout(startWave, delayMs);
   }
 
-  loadPandaMessages();
-  scheduleNextWave(2500);
+  window.hskSetMascotsEnabled = function (enabled) {
+    mascotsEnabled = Boolean(enabled);
+    if (!mascotsEnabled) {
+      clearTimeout(nextWaveTimer);
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      for (const p of slots) {
+        if (p.active) p.despawn();
+      }
+    } else {
+      scheduleNextWave(1200);
+    }
+  };
+
+  Promise.all([loadPandaMessages(), loadPandaSettings()]).then(() => {
+    if (mascotsEnabled) scheduleNextWave(2500);
+  });
 })();

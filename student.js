@@ -450,29 +450,80 @@
   document.getElementById("btn-filter-all-review").addEventListener("click", () => renderQuizQuestions("all"));
   document.getElementById("btn-filter-wrong-review").addEventListener("click", () => renderQuizQuestions("wrong"));
 
-  // Local History
-  function renderHistory() {
-    const list = loadHistory();
+  // Auto-fill Họ tên & Lớp from logged-in Student profile
+  function applyStudentProfileToInputs(profile) {
+    if (!profile) return;
+    const nameInput = document.getElementById("student-name-input");
+    const classInput = document.getElementById("student-class-input");
+    const practiceNameInput = document.getElementById("practice-student-name");
+    if (nameInput && !nameInput.value && profile.full_name) nameInput.value = profile.full_name;
+    if (classInput && !classInput.value && profile.class_name) classInput.value = profile.class_name;
+    if (practiceNameInput && !practiceNameInput.value && profile.full_name) practiceNameInput.value = profile.full_name;
+  }
+
+  window.addEventListener("hsk-student-auth-changed", (e) => {
+    applyStudentProfileToInputs(e.detail?.profile);
+    if (document.getElementById("view-history")?.classList.contains("active")) {
+      renderHistory();
+    }
+  });
+  if (window.hskCurrentStudent?.profile) {
+    applyStudentProfileToInputs(window.hskCurrentStudent.profile);
+  }
+
+  // Local + Cloud Synced History
+  async function renderHistory() {
+    const localList = loadHistory();
     const container = document.getElementById("history-list");
-    if (list.length === 0) {
-      container.innerHTML = `<p class="muted">Chưa có lịch sử làm bài nào trên thiết bị này.</p>`;
+    let html = "";
+
+    const user = window.hskCurrentStudent?.user;
+    if (user) {
+      const { data: cloudRows, error } = await sb.rpc("get_student_submissions");
+      if (!error && cloudRows && cloudRows.length > 0) {
+        html += `<div class="muted" style="font-weight:600; margin-bottom:8px;">☁️ Lịch sử bài thi đã đồng bộ trên tài khoản (${cloudRows.length})</div>`;
+        html += cloudRows
+          .map(
+            (r) => `
+            <div class="history-row">
+              <div>
+                <strong>${escapeHTML(r.exam_title)}</strong>
+                <div class="muted">${escapeHTML(r.student_name)}${r.student_class ? ` (${escapeHTML(r.student_class)})` : ""} • ${new Date(r.submitted_at).toLocaleString("vi-VN")}</div>
+              </div>
+              <span class="badge ${r.score_pct >= 65 ? "badge-green" : "badge-amber"}">
+                ${r.correct_count}/${r.total_count} (${r.score_pct}%)
+              </span>
+            </div>
+          `
+          )
+          .join("");
+      }
+    }
+
+    if (localList.length > 0) {
+      if (html) html += `<div class="muted" style="font-weight:600; margin:16px 0 8px;">📱 Lịch sử lưu trên thiết bị này</div>`;
+      html += localList
+        .map(
+          (h) => `
+          <div class="history-row">
+            <div>
+              <strong>${escapeHTML(h.title)}</strong>
+              <div class="muted">${escapeHTML(h.studentName)} • ${escapeHTML(h.date)}</div>
+            </div>
+            <span class="badge ${h.pct >= 65 ? "badge-green" : "badge-amber"}">
+              ${h.correct}/${h.total} (${h.pct}%)
+            </span>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    if (!html) {
+      container.innerHTML = `<p class="muted">Chưa có lịch sử làm bài nào.${!user ? " Đăng nhập tài khoản Học viên để đồng bộ điểm giữa điện thoại và máy tính!" : ""}</p>`;
       return;
     }
-    container.innerHTML = list
-      .map(
-        (h) => `
-        <div class="history-row">
-          <div>
-            <strong>${escapeHTML(h.title)}</strong>
-            <div class="muted">${escapeHTML(h.studentName)} • ${escapeHTML(h.date)}</div>
-          </div>
-          <span class="badge ${h.pct >= 65 ? "badge-green" : "badge-amber"}">
-            ${h.correct}/${h.total} (${h.pct}%)
-          </span>
-        </div>
-      `
-      )
-      .join("");
+    container.innerHTML = html;
   }
 
   document.getElementById("btn-clear-history").addEventListener("click", () => {
