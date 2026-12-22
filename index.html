@@ -198,32 +198,9 @@
     </section>
   </main>
 
-  <!-- Floating Collapsible Background Music Player (bottom-left, no-print) -->
-  <div class="music-dock no-print">
-    <button id="music-fab" class="music-fab" type="button" title="Mở trình phát nhạc nền">🎵</button>
-    <div id="music-panel" class="music-panel card hidden">
-      <div class="music-panel-head">
-        <span style="font-size:12px; font-weight:700; color:var(--primary);">🎵 Nhạc nền học tập</span>
-        <button id="music-btn-min" class="btn-remove-mini" type="button" title="Thu nhỏ">—</button>
-      </div>
-      <div id="music-track-title" class="music-track-title">Nhạc cổ phong nhẹ 1</div>
-      <div class="actions-row" style="justify-content:space-between; margin:8px 0;">
-        <button id="music-btn-prev" class="btn btn-ghost btn-sm" type="button" title="Bài trước">⏮</button>
-        <button id="music-btn-play" class="btn btn-primary btn-sm" type="button" style="flex:1;">▶ Phát nhạc</button>
-        <button id="music-btn-next" class="btn btn-ghost btn-sm" type="button" title="Bài tiếp">⏭</button>
-      </div>
-      <label class="music-vol-row">
-        <span>🔊</span>
-        <input id="music-volume" type="range" min="0" max="100" value="20" />
-      </label>
-    </div>
-    <audio id="bg-audio" preload="none"></audio>
-  </div>
-
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script src="supabase-config.js"></script>
   <script src="student.js"></script>
-  <script src="music-player.js"></script>
 </body>
 </html>

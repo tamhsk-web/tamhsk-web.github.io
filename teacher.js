@@ -10,19 +10,31 @@
   let selectedIds = [];
   let currentGradebook = { exam: null, rows: [] };
 
-  // ==================== AUTH ====================
+  // ==================== AUTH & SIDEBAR DRAWER ====================
+  const sidenav = document.getElementById("teacher-sidenav");
+  const backdrop = document.getElementById("sidenav-backdrop");
+  const mobileTopbar = document.getElementById("mobile-topbar");
+
+  function closeDrawer() {
+    sidenav.classList.remove("open");
+    backdrop.classList.remove("open");
+  }
+
+  document.getElementById("btn-open-drawer").addEventListener("click", () => {
+    sidenav.classList.add("open");
+    backdrop.classList.add("open");
+  });
+  document.getElementById("btn-close-drawer").addEventListener("click", closeDrawer);
+  backdrop.addEventListener("click", closeDrawer);
+
   function setSignedInUI(user) {
     currentUser = user;
     const isAuth = Boolean(user);
 
     document.getElementById("auth-section").classList.toggle("hidden", isAuth);
-    document.getElementById("tab-builder").classList.toggle("hidden", !isAuth);
-    document.getElementById("tab-exams").classList.toggle("hidden", !isAuth);
-    document.getElementById("tab-vocab-mgr").classList.toggle("hidden", !isAuth);
-    document.getElementById("tab-grammar-mgr").classList.toggle("hidden", !isAuth);
-    document.getElementById("tab-hanzi-mgr").classList.toggle("hidden", !isAuth);
-    document.getElementById("tab-analytics").classList.toggle("hidden", !isAuth);
-    document.getElementById("btn-logout").classList.toggle("hidden", !isAuth);
+    sidenav.classList.toggle("hidden", !isAuth);
+    mobileTopbar.classList.toggle("is-authed", isAuth);
+    closeDrawer();
 
     if (isAuth) {
       switchTab("builder");
@@ -83,17 +95,19 @@
 
   // Tabs
   function switchTab(tab) {
-    document.querySelectorAll(".nav-btn[data-tab]").forEach((b) => {
+    document.querySelectorAll(".sidenav-btn[data-tab]").forEach((b) => {
       b.classList.toggle("active", b.dataset.tab === tab);
     });
     document.querySelectorAll(".view").forEach((v) => {
       v.classList.toggle("active", v.id === `view-${tab}`);
     });
+    closeDrawer();
+    window.scrollTo({ top: 0, behavior: "smooth" });
     if (tab === "exams") loadMyExams();
     if (tab === "analytics") loadAnalytics();
   }
 
-  document.querySelectorAll(".nav-btn[data-tab]").forEach((btn) => {
+  document.querySelectorAll(".sidenav-btn[data-tab]").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
@@ -317,7 +331,18 @@
       const buf = await file.arrayBuffer();
       const wb = window.XLSX.read(buf, { type: "array" });
       const firstSheet = wb.Sheets[wb.SheetNames[0]];
-      const rawRows = window.XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+      let rawRows = window.XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+
+      // Hỗ trợ tự động file Excel bị gộp toàn bộ dòng CSV vào 1 cột A duy nhất
+      if (rawRows.length > 0) {
+        const keys = Object.keys(rawRows[0]);
+        if (keys.length === 1 && keys[0].includes(",")) {
+          const aoa = window.XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "" });
+          const csvText = aoa.map((row) => String(row[0] ?? "")).filter(Boolean).join("\n");
+          const reWb = window.XLSX.read(csvText, { type: "string" });
+          rawRows = window.XLSX.utils.sheet_to_json(reWb.Sheets[reWb.SheetNames[0]], { defval: "" });
+        }
+      }
 
       if (!rawRows || rawRows.length === 0) {
         showToast("File không có dữ liệu câu hỏi.");

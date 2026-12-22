@@ -12,30 +12,47 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body>
-  <header class="topbar no-print">
-    <div class="container topbar-inner">
-      <a class="brand" href="teacher.html" style="text-decoration:none; color:inherit;">
-        <div class="brand-mark">师</div>
-        <div>
-          <div class="brand-title">HSK Studio — Giáo viên</div>
-          <div class="brand-sub">Ra đề, lưu mây &amp; quản lý bảng điểm</div>
-        </div>
-      </a>
-
-      <nav class="nav-tabs" id="teacher-nav" aria-label="Điều hướng giáo viên">
-        <button class="nav-btn active hidden" data-tab="builder" id="tab-builder">Tạo đề mới</button>
-        <button class="nav-btn hidden" data-tab="exams" id="tab-exams">Đề đã tạo &amp; Bảng điểm</button>
-        <button class="nav-btn hidden" data-tab="vocab-mgr" id="tab-vocab-mgr">Từ vựng HSK 3.0</button>
-        <button class="nav-btn hidden" data-tab="grammar-mgr" id="tab-grammar-mgr">Ngữ pháp HSK 3.0</button>
-        <button class="nav-btn hidden" data-tab="hanzi-mgr" id="tab-hanzi-mgr">Chữ Hán (汉字)</button>
-        <button class="nav-btn hidden" data-tab="analytics" id="tab-analytics">Thống kê</button>
-        <a class="nav-btn" href="index.html" style="text-decoration:none;">← Trang Học viên</a>
-        <button class="nav-btn hidden" id="btn-logout" style="color: var(--primary);">Đăng xuất</button>
-      </nav>
+  <!-- Mobile Topbar (shown on mobile when signed in) -->
+  <header id="mobile-topbar" class="teacher-topbar-mobile no-print">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <button id="btn-open-drawer" class="hamburger-btn" type="button" aria-label="Mở menu">☰</button>
+      <div class="brand-title">HSK Studio — Giáo viên</div>
     </div>
+    <a class="btn btn-ghost btn-sm" href="index.html" style="text-decoration:none;">Học viên ↗</a>
   </header>
 
-  <main class="container main-content no-print">
+  <div id="sidenav-backdrop" class="sidenav-backdrop no-print"></div>
+
+  <div class="teacher-shell no-print">
+    <!-- Desktop Left Vertical Sidebar / Mobile Slide-out Drawer -->
+    <aside id="teacher-sidenav" class="teacher-sidenav hidden" aria-label="Điều hướng giáo viên">
+      <div class="sidenav-brand">
+        <a class="brand" href="teacher.html" style="text-decoration:none; color:inherit;">
+          <div class="brand-mark">师</div>
+          <div>
+            <div class="brand-title" style="font-size:15px;">HSK Studio</div>
+            <div class="brand-sub">Cổng Giáo viên</div>
+          </div>
+        </a>
+        <button id="btn-close-drawer" class="sidenav-close-btn" type="button" aria-label="Đóng menu">&times;</button>
+      </div>
+
+      <nav class="sidenav-links" id="teacher-nav">
+        <button class="sidenav-btn active" data-tab="builder" id="tab-builder">📝 Tạo đề mới</button>
+        <button class="sidenav-btn" data-tab="exams" id="tab-exams">📊 Đề đã tạo &amp; Bảng điểm</button>
+        <button class="sidenav-btn" data-tab="vocab-mgr" id="tab-vocab-mgr">📖 Từ vựng HSK 3.0</button>
+        <button class="sidenav-btn" data-tab="grammar-mgr" id="tab-grammar-mgr">📐 Ngữ pháp HSK 3.0</button>
+        <button class="sidenav-btn" data-tab="hanzi-mgr" id="tab-hanzi-mgr">✍️ Chữ Hán (汉字)</button>
+        <button class="sidenav-btn" data-tab="analytics" id="tab-analytics">📈 Thống kê truy cập</button>
+      </nav>
+
+      <div class="sidenav-footer">
+        <a class="sidenav-btn" href="index.html">← Trang Học viên</a>
+        <button class="sidenav-btn" id="btn-logout" style="color: var(--primary);">Đăng xuất</button>
+      </div>
+    </aside>
+
+    <main class="teacher-shell-main">
     <!-- ==================== AUTH GATE ==================== -->
     <section id="auth-section" class="card auth-card">
       <div class="badge badge-red">Khu vực dành riêng cho Giáo viên</div>
@@ -588,6 +605,7 @@
       </div>
     </section>
   </main>
+  </div>
 
   <section id="print-sheet" class="print-only"></section>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
