@@ -11,27 +11,43 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 </head>
 <body>
-  <header class="topbar no-print">
-    <div class="container topbar-inner">
-      <a class="brand" href="index.html" style="text-decoration:none; color:inherit;">
-        <div class="brand-mark">法</div>
-        <div>
-          <div class="brand-title">HSK Studio — Ngữ pháp HSK 3.0</div>
-          <div class="brand-sub">Hệ thống 593 điểm ngữ pháp (HSK 1 – HSK 9)</div>
-        </div>
-      </a>
-
-      <nav class="nav-tabs" aria-label="Điều hướng">
-        <a class="nav-btn" href="index.html" style="text-decoration:none;">Làm bài thi</a>
-        <a class="nav-btn" href="vocab.html" style="text-decoration:none;">Từ vựng HSK 3.0</a>
-        <a class="nav-btn active" href="grammar.html" style="text-decoration:none;">Ngữ pháp HSK 3.0</a>
-        <a class="nav-btn" href="hanzi.html" style="text-decoration:none;">Chữ Hán</a>
-        <a class="nav-btn" href="teacher.html" style="text-decoration:none;">Giáo viên →</a>
-      </nav>
+  <header class="app-topbar-mobile no-print">
+    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
+      <button id="btn-open-drawer" class="hamburger-btn" type="button" aria-label="Mở menu">☰</button>
+      <div class="brand-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Ngữ pháp HSK 3.0</div>
     </div>
+    <span class="badge badge-gray">593 điểm</span>
   </header>
 
-  <main class="container main-content no-print">
+  <div id="sidenav-backdrop" class="sidenav-backdrop no-print"></div>
+
+  <div class="teacher-shell no-print">
+    <aside id="app-sidenav" class="teacher-sidenav" aria-label="Điều hướng học viên">
+      <div class="sidenav-brand">
+        <a class="brand" href="index.html" style="text-decoration:none; color:inherit;">
+          <div class="brand-mark">法</div>
+          <div>
+            <div class="brand-title" style="font-size:15px;">HSK Studio</div>
+            <div class="brand-sub">Ngữ pháp HSK 3.0</div>
+          </div>
+        </a>
+        <button id="btn-close-drawer" class="sidenav-close-btn" type="button" aria-label="Đóng menu">&times;</button>
+      </div>
+
+      <nav class="sidenav-links">
+        <a class="sidenav-btn" href="index.html">📝 Làm bài thi</a>
+        <a class="sidenav-btn" href="vocab.html">📖 Từ vựng HSK 3.0</a>
+        <a class="sidenav-btn active" href="grammar.html">📐 Ngữ pháp HSK 3.0</a>
+        <a class="sidenav-btn" href="hanzi.html">✍️ Chữ Hán (汉字)</a>
+        <a class="sidenav-btn" href="index.html#history">🕒 Lịch sử làm bài</a>
+      </nav>
+
+      <div class="sidenav-footer">
+        <a class="sidenav-btn" href="teacher.html">👨‍🏫 Cổng Giáo viên →</a>
+      </div>
+    </aside>
+
+    <main class="teacher-shell-main">
     <!-- Overview Table -->
     <section class="card">
       <div class="section-head">
@@ -103,6 +119,7 @@
       </div>
     </section>
   </main>
+  </div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 

@@ -105,6 +105,7 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (tab === "exams") loadMyExams();
     if (tab === "analytics") loadAnalytics();
+    if (tab === "panda-mgr") loadPandaMessagesAdmin();
   }
 
   document.querySelectorAll(".sidenav-btn[data-tab]").forEach((btn) => {
@@ -112,19 +113,53 @@
   });
 
   // ==================== QUESTION BANK ====================
+  function extractLessonNum(lesson) {
+    if (!lesson) return 999999;
+    const m = String(lesson).match(/(\d+)/);
+    return m ? parseInt(m[1], 10) : 999998;
+  }
+
+  function extractPartNum(prompt) {
+    if (!prompt) return 999999;
+    const m = String(prompt).match(/Phần\s*(\d+)/i) || String(prompt).match(/Part\s*(\d+)/i);
+    return m ? parseInt(m[1], 10) : 999999;
+  }
+
+  function sortQuestionsNaturally(list) {
+    return [...list].sort((a, b) => {
+      if (Boolean(a.is_system) !== Boolean(b.is_system)) {
+        return a.is_system ? 1 : -1;
+      }
+      if (a.level !== b.level) return a.level - b.level;
+      const la = extractLessonNum(a.lesson);
+      const lb = extractLessonNum(b.lesson);
+      if (la !== lb) return la - lb;
+      if ((a.lesson || "") !== (b.lesson || "")) {
+        return (a.lesson || "").localeCompare(b.lesson || "", "vi", { numeric: true });
+      }
+      const pa = extractPartNum(a.prompt);
+      const pb = extractPartNum(b.prompt);
+      if (pa !== pb) return pa - pb;
+      const ca = a.created_at ? new Date(a.created_at).getTime() : 0;
+      const cb = b.created_at ? new Date(b.created_at).getTime() : 0;
+      if (ca !== cb) return ca - cb;
+      return String(a.id).localeCompare(String(b.id));
+    });
+  }
+
   async function loadQuestionBank() {
     const { data, error } = await sb
       .from("questions")
-      .select("id, code, is_system, level, skill, lesson, passage, prompt, zh, pinyin, options, answer, explain")
+      .select("id, code, is_system, level, skill, lesson, passage, prompt, zh, pinyin, options, answer, explain, created_at")
       .order("is_system", { ascending: true })
       .order("level", { ascending: true })
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: true });
 
     if (error) {
       showToast("Lỗi tải thư viện câu hỏi: " + error.message);
       return;
     }
-    allQuestions = data || [];
+    allQuestions = sortQuestionsNaturally(data || []);
     document.getElementById("bank-count").textContent = allQuestions.length;
 
     // Populate Lesson dropdown dynamically
@@ -233,6 +268,11 @@
     const map = new Map(allQuestions.map((q) => [q.id, q]));
     const selectedQs = selectedIds.map((id) => map.get(id)).filter(Boolean);
     document.getElementById("selected-count-pill").textContent = `${selectedQs.length} câu`;
+    const delCountEl = document.getElementById("del-selected-count");
+    if (delCountEl) {
+      const deletableCount = selectedQs.filter((q) => !q.is_system).length;
+      delCountEl.textContent = deletableCount;
+    }
     const listEl = document.getElementById("selected-questions-list");
 
     if (selectedQs.length === 0) {
@@ -299,6 +339,48 @@
     selectedIds = [];
     document.getElementById("share-link-box").classList.add("hidden");
     renderTeacherBank();
+  });
+
+  document.getElementById("btn-delete-selected").addEventListener("click", async () => {
+    if (selectedIds.length === 0) {
+      showToast("Vui lòng tích chọn ít nhất 1 câu hỏi để xóa.");
+      return;
+    }
+    const map = new Map(allQuestions.map((q) => [q.id, q]));
+    const selectedQs = selectedIds.map((id) => map.get(id)).filter(Boolean);
+    const deletableIds = selectedQs.filter((q) => !q.is_system).map((q) => q.id);
+    const systemCount = selectedQs.length - deletableIds.length;
+
+    if (deletableIds.length === 0) {
+      showToast("Các câu đang chọn đều là câu hệ thống mặc định nên không thể xóa. Chỉ xóa được câu hỏi tự soạn.");
+      return;
+    }
+
+    const msg =
+      systemCount > 0
+        ? `Xóa vĩnh viễn ${deletableIds.length} câu hỏi tự soạn đang chọn khỏi máy chủ?\n(${systemCount} câu hệ thống mặc định sẽ được giữ lại)`
+        : `Xóa vĩnh viễn ${deletableIds.length} câu hỏi đang chọn khỏi máy chủ? Hành động này không thể hoàn tác.`;
+
+    if (!confirm(msg)) return;
+
+    showToast(`Đang xóa ${deletableIds.length} câu hỏi...`);
+    let deletedCount = 0;
+    for (let i = 0; i < deletableIds.length; i += 100) {
+      const chunk = deletableIds.slice(i, i + 100);
+      const { error } = await sb.from("questions").delete().in("id", chunk);
+      if (error) {
+        showToast("Lỗi khi xóa hàng loạt: " + error.message);
+        break;
+      }
+      deletedCount += chunk.length;
+    }
+
+    if (deletedCount > 0) {
+      const deletedSet = new Set(deletableIds.slice(0, deletedCount));
+      selectedIds = selectedIds.filter((id) => !deletedSet.has(id));
+      showToast(`Đã xóa vĩnh viễn ${deletedCount} câu hỏi!`);
+      await loadQuestionBank();
+    }
   });
 
   // Bulk Import Excel / CSV
@@ -1020,21 +1102,55 @@
   });
 
   document.getElementById("btn-download-vocab-template").addEventListener("click", () => {
-    const header = ["hanzi", "pinyin", "pos", "meaning_vi", "example_zh", "example_pinyin", "example_vi", "level"];
-    const sample1 = ["体贴", "tǐtiē", "动词", "Chu đáo, tâm lý", "他很体贴。", "Tā hěn tǐtiē.", "Anh ấy rất chu đáo.", "HSK 4"];
-    const sample2 = ["精益求精", "jīngyì-qiújīng", "成语", "Tốt rồi lại muốn tốt hơn nữa", "工匠精神的核心就是精益求精。", "Gōngjiàng jīngshén de héxīn jiùshì jīngyì-qiújīng.", "Cốt lõi của tinh thần nghệ nhân là không ngừng hoàn thiện.", "HSK 7-9"];
+    const headers = [
+      "STT", "Từ mới", "Phiên âm", "Từ loại", "Giải thích",
+      "Ôn từ vựng", "Check", "Ví dụ (chữ Hán)", "Phiên âm ví dụ", "Dịch ví dụ"
+    ];
+    if (typeof window.XLSX !== "undefined") {
+      const wb = window.XLSX.utils.book_new();
+      const samples = {
+        HSK1: [
+          headers,
+          [1, "爱", "ài", "动词", "Yêu, thích", "", '=IF(F2="","",IF(B2=F2,"True","False"))', "妈妈，我爱你。", "Māma, wǒ ài nǐ.", "Mẹ ơi, con yêu mẹ."]
+        ],
+        HSK2: [
+          headers,
+          [1, "吧", "ba", "助词", "Đi, nhé, nhỉ", "", '=IF(F2="","",IF(B2=F2,"True","False"))', "我们走吧。", "Wǒmen zǒu ba.", "Chúng ta đi thôi."]
+        ],
+        HSK3: [headers],
+        HSK4: [headers],
+        HSK5: [headers],
+        HSK6: [headers]
+      };
+      for (const [sheetName, rows] of Object.entries(samples)) {
+        const ws = window.XLSX.utils.aoa_to_sheet(rows);
+        window.XLSX.utils.book_append_sheet(wb, ws, sheetName);
+      }
+      window.XLSX.writeFile(wb, "mau-tu-vung-hsk1-6.xlsx");
+      showToast("Đã tải file mẫu Excel 6 sheet (HSK1–HSK6, 10 cột chuẩn).");
+      return;
+    }
+    const sample1 = [1, "爱", "ài", "动词", "Yêu, thích", "", "", "妈妈，我爱你。", "Māma, wǒ ài nǐ.", "Mẹ ơi, con yêu mẹ."];
     const csv =
       "\uFEFF" +
-      [header, sample1, sample2]
+      [headers, sample1]
         .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
         .join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "mau-tu-vung-hsk3-2025.csv";
+    a.download = "mau-tu-vung-hsk1-6.csv";
     a.click();
-    showToast("Đã tải file mẫu Từ vựng HSK 3.0 (8 cột chuẩn).");
+    showToast("Đã tải file mẫu Từ vựng HSK (10 cột chuẩn).");
   });
+
+  function normalizeHskSheetLevel(raw) {
+    const s = String(raw || "").trim().toUpperCase().replace("–", "-").replace(/\s+/g, "");
+    if (/^HSK[1-6]$/.test(s)) return "HSK " + s.slice(3);
+    if (/^[1-6]$/.test(s)) return "HSK " + s;
+    if (s === "HSK7-9" || s === "7-9" || s === "7" || s === "8" || s === "9") return "HSK 7-9";
+    return "";
+  }
 
   document.getElementById("input-import-vocab-excel").addEventListener("change", async (e) => {
     const file = e.target.files[0];
@@ -1044,35 +1160,38 @@
     try {
       const buf = await file.arrayBuffer();
       const wb = window.XLSX.read(buf, { type: "array" });
-      const rawRows = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
       const VALID_LEVELS = new Set(["HSK 1", "HSK 2", "HSK 3", "HSK 4", "HSK 5", "HSK 6", "HSK 7-9"]);
       const toUpsert = [];
 
-      for (const r of rawRows) {
-        const hanzi = String(r.hanzi ?? r["Chữ Hán"] ?? r.zh ?? "").trim();
-        const pinyin = String(r.pinyin ?? r["Pinyin"] ?? "").trim();
-        const pos = String(r.pos ?? r["Từ loại"] ?? "").trim();
-        const meaning_vi = String(r.meaning_vi ?? r["Nghĩa tiếng Việt"] ?? "").trim();
-        const example_zh = String(r.example_zh ?? r["Ví dụ"] ?? "").trim() || null;
-        const example_pinyin = String(r.example_pinyin ?? r["Pinyin ví dụ"] ?? "").trim() || null;
-        const example_vi = String(r.example_vi ?? r["Dịch ví dụ"] ?? "").trim() || null;
-        let lvl = String(r.level ?? r["Cấp độ"] ?? "HSK 1").trim().replace("–", "-");
-        if (/^[1-6]$/.test(lvl)) lvl = "HSK " + lvl;
-        if (lvl === "7-9" || lvl === "7" || lvl === "8" || lvl === "9") lvl = "HSK 7-9";
+      for (const sheetName of wb.SheetNames) {
+        const sheetDefaultLevel = normalizeHskSheetLevel(sheetName) || "HSK 1";
+        const rawRows = window.XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: "" });
 
-        if (!hanzi || !pinyin || !meaning_vi || !VALID_LEVELS.has(lvl)) continue;
-        toUpsert.push({
-          hanzi,
-          pinyin,
-          pos,
-          meaning_vi,
-          example_zh,
-          example_pinyin,
-          example_vi,
-          level: lvl,
-          is_system: false,
-          owner_id: currentUser.id
-        });
+        for (const r of rawRows) {
+          const hanzi = String(r["Từ mới"] ?? r.hanzi ?? r["Chữ Hán"] ?? r.zh ?? "").trim();
+          const pinyin = String(r["Phiên âm"] ?? r.pinyin ?? r["Pinyin"] ?? "").trim();
+          const pos = String(r["Từ loại"] ?? r.pos ?? "").trim();
+          const meaning_vi = String(r["Giải thích"] ?? r.meaning_vi ?? r["Nghĩa tiếng Việt"] ?? "").trim();
+          const example_zh = String(r["Ví dụ (chữ Hán)"] ?? r["Ví dụ (chữ hán)"] ?? r.example_zh ?? r["Ví dụ"] ?? "").trim() || null;
+          const example_pinyin = String(r["Phiên âm ví dụ"] ?? r["Phiên âm 2"] ?? r.example_pinyin ?? r["Pinyin ví dụ"] ?? "").trim() || null;
+          const example_vi = String(r["Dịch ví dụ"] ?? r["Dịch"] ?? r.example_vi ?? "").trim() || null;
+          const rawLvl = r.level ?? r["Cấp độ"] ?? sheetDefaultLevel;
+          const lvl = normalizeHskSheetLevel(rawLvl) || sheetDefaultLevel;
+
+          if (!hanzi || !pinyin || !meaning_vi || !VALID_LEVELS.has(lvl)) continue;
+          toUpsert.push({
+            hanzi,
+            pinyin,
+            pos,
+            meaning_vi,
+            example_zh,
+            example_pinyin,
+            example_vi,
+            level: lvl,
+            is_system: false,
+            owner_id: currentUser.id
+          });
+        }
       }
 
       if (toUpsert.length === 0) {
@@ -1080,7 +1199,7 @@
         return;
       }
 
-      showToast(`Đang nạp ${toUpsert.length} từ vựng HSK 3.0 lên máy chủ...`);
+      showToast(`Đang nạp ${toUpsert.length} từ vựng lên máy chủ...`);
       let done = 0;
       for (let i = 0; i < toUpsert.length; i += 200) {
         const chunk = toUpsert.slice(i, i + 200);
@@ -1091,7 +1210,7 @@
         }
         done += chunk.length;
       }
-      if (done > 0) showToast(`Đã nhập thành công ${done} từ vựng HSK 3.0!`);
+      if (done > 0) showToast(`Đã nhập thành công ${done} từ vựng HSK!`);
     } catch (err) {
       showToast("Lỗi đọc file Excel/CSV: " + (err.message || err));
     }
@@ -1368,6 +1487,80 @@
       showToast("Lỗi đọc file Excel/CSV: " + (err.message || err));
     }
   });
+
+  // ==================== PANDA BUBBLE MANAGER ====================
+  async function loadPandaMessagesAdmin() {
+    if (!currentUser) return;
+    const { data, error } = await sb
+      .from("panda_messages")
+      .select("id, text, is_active, created_at")
+      .order("created_at", { ascending: true });
+
+    if (error) {
+      showToast("Lỗi tải câu thoại gấu trúc: " + error.message);
+      return;
+    }
+
+    const listEl = document.getElementById("panda-msg-list");
+    const rows = data || [];
+    if (rows.length === 0) {
+      listEl.innerHTML = `<p class="muted">Chưa có câu thoại nào. Hãy thêm câu cổ vũ đầu tiên ở ô trên!</p>`;
+      return;
+    }
+
+    listEl.innerHTML = rows
+      .map(
+        (r) => `
+        <div class="history-row" style="align-items:center;">
+          <input type="text" class="input input-sm zh" data-panda-input="${escapeHTML(r.id)}" value="${escapeHTML(r.text)}" maxlength="200" style="flex:1; min-width:220px;" />
+          <div class="actions-row">
+            <button class="btn btn-primary btn-sm" data-panda-save="${escapeHTML(r.id)}">Lưu</button>
+            <button class="btn btn-ghost btn-sm" data-panda-del="${escapeHTML(r.id)}" style="color:var(--primary);">Xóa</button>
+          </div>
+        </div>
+      `
+      )
+      .join("");
+
+    listEl.querySelectorAll("[data-panda-save]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const id = btn.dataset.pandaSave;
+        const inp = listEl.querySelector(`[data-panda-input="${id}"]`);
+        const newText = (inp ? inp.value : "").trim();
+        if (!newText) return showToast("Nội dung không được để trống.");
+        const { error: uErr } = await sb.from("panda_messages").update({ text: newText }).eq("id", id);
+        if (uErr) return showToast("Lỗi cập nhật: " + uErr.message);
+        showToast("Đã lưu câu thoại gấu trúc!");
+        if (window.hskReloadPandaMessages) window.hskReloadPandaMessages();
+      });
+    });
+
+    listEl.querySelectorAll("[data-panda-del]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!confirm("Xóa câu thoại này?")) return;
+        const { error: dErr } = await sb.from("panda_messages").delete().eq("id", btn.dataset.pandaDel);
+        if (dErr) return showToast("Lỗi xóa: " + dErr.message);
+        showToast("Đã xóa câu thoại.");
+        loadPandaMessagesAdmin();
+        if (window.hskReloadPandaMessages) window.hskReloadPandaMessages();
+      });
+    });
+  }
+
+  document.getElementById("btn-add-panda-msg").addEventListener("click", async () => {
+    if (!currentUser) return;
+    const inp = document.getElementById("panda-new-text");
+    const text = inp.value.trim();
+    if (!text) return showToast("Vui lòng nhập nội dung câu cổ vũ.");
+    const { error } = await sb.from("panda_messages").insert({ text, is_active: true });
+    if (error) return showToast("Lỗi thêm câu thoại: " + error.message);
+    inp.value = "";
+    showToast("Đã thêm câu thoại mới cho gấu trúc!");
+    loadPandaMessagesAdmin();
+    if (window.hskReloadPandaMessages) window.hskReloadPandaMessages();
+  });
+
+  document.getElementById("btn-refresh-panda").addEventListener("click", loadPandaMessagesAdmin);
 
   // Init session check
   sb.auth.getSession().then(({ data }) => {

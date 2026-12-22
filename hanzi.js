@@ -239,6 +239,7 @@
   document.getElementById("hanzi-radical").addEventListener("change", applyFilter);
   document.getElementById("hanzi-search").addEventListener("input", applyFilter);
 
+  if (window.hskInitDrawer) window.hskInitDrawer();
   if (window.hskTrackVisit) window.hskTrackVisit("Chữ Hán");
   loadHanzi();
 })();

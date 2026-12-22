@@ -49,6 +49,27 @@ window.hskSpeakChinese = function (text) {
   window.speechSynthesis.speak(utter);
 };
 
+// Khởi tạo ngăn kéo trượt ☰ trên di động cho mọi trang
+window.hskInitDrawer = function () {
+  const nav = document.getElementById("app-sidenav") || document.getElementById("teacher-sidenav");
+  const backdrop = document.getElementById("sidenav-backdrop");
+  const btnOpen = document.getElementById("btn-open-drawer");
+  const btnClose = document.getElementById("btn-close-drawer");
+  if (!nav || !backdrop || !btnOpen) return;
+
+  const close = () => {
+    nav.classList.remove("open");
+    backdrop.classList.remove("open");
+  };
+  btnOpen.addEventListener("click", () => {
+    nav.classList.add("open");
+    backdrop.classList.add("open");
+  });
+  if (btnClose) btnClose.addEventListener("click", close);
+  backdrop.addEventListener("click", close);
+  nav.querySelectorAll(".sidenav-btn").forEach((b) => b.addEventListener("click", close));
+};
+
 // Ghi nhận lượt truy cập (mỗi phiên 1 lần/trang qua Edge Function bảo mật)
 window.hskTrackVisit = function (pageName) {
   try {
@@ -67,3 +88,13 @@ window.hskTrackVisit = function (pageName) {
     }).catch(() => {});
   } catch {}
 };
+
+// Tự động nạp linh vật Gấu trúc trên tất cả các trang
+(function loadPandaMascot() {
+  if (document.getElementById("hsk-panda-script")) return;
+  const s = document.createElement("script");
+  s.id = "hsk-panda-script";
+  s.src = "panda.js";
+  s.defer = true;
+  document.body.appendChild(s);
+})();

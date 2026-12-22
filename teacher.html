@@ -14,11 +14,11 @@
 <body>
   <!-- Mobile Topbar (shown on mobile when signed in) -->
   <header id="mobile-topbar" class="teacher-topbar-mobile no-print">
-    <div style="display:flex; align-items:center; gap:10px;">
+    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
       <button id="btn-open-drawer" class="hamburger-btn" type="button" aria-label="Mở menu">☰</button>
-      <div class="brand-title">HSK Studio — Giáo viên</div>
+      <div class="brand-title" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">HSK Studio — Giáo viên</div>
     </div>
-    <a class="btn btn-ghost btn-sm" href="index.html" style="text-decoration:none;">Học viên ↗</a>
+    <a class="btn btn-ghost btn-sm" href="index.html" style="text-decoration:none; flex-shrink:0;">Học viên ↗</a>
   </header>
 
   <div id="sidenav-backdrop" class="sidenav-backdrop no-print"></div>
@@ -44,6 +44,7 @@
         <button class="sidenav-btn" data-tab="grammar-mgr" id="tab-grammar-mgr">📐 Ngữ pháp HSK 3.0</button>
         <button class="sidenav-btn" data-tab="hanzi-mgr" id="tab-hanzi-mgr">✍️ Chữ Hán (汉字)</button>
         <button class="sidenav-btn" data-tab="analytics" id="tab-analytics">📈 Thống kê truy cập</button>
+        <button class="sidenav-btn" data-tab="panda-mgr" id="tab-panda-mgr">🐼 Bong bóng Gấu trúc</button>
       </nav>
 
       <div class="sidenav-footer">
@@ -205,6 +206,7 @@
               <div class="actions-row">
                 <button class="btn btn-secondary btn-sm" id="btn-select-filtered">Chọn tất cả đang lọc</button>
                 <button class="btn btn-secondary btn-sm" id="btn-auto-pick">Chọn ngẫu nhiên 10 câu</button>
+                <button class="btn btn-ghost btn-sm" id="btn-delete-selected" style="color: var(--primary); border-color: rgba(185,56,44,0.35);">🗑 Xóa đã chọn (<span id="del-selected-count">0</span>)</button>
                 <label class="btn btn-primary btn-sm" style="cursor:pointer;">
                   Nhập hàng loạt Excel / CSV
                   <input type="file" id="input-import-excel" accept=".xlsx,.xls,.csv" class="hidden" />
@@ -213,7 +215,7 @@
               </div>
             </div>
 
-            <div class="bank-filters" style="grid-template-columns: 140px 140px 150px 1fr;">
+            <div class="bank-filters bank-filters-4">
               <select id="bank-filter-level" class="input input-sm">
                 <option value="all">Mọi cấp độ</option>
                 <option value="1">HSK 1</option>
@@ -602,6 +604,26 @@
             <tbody id="analytics-tbody"></tbody>
           </table>
         </div>
+      </div>
+    </section>
+
+    <!-- ==================== PANDA BUBBLE MANAGER ==================== -->
+    <section id="view-panda-mgr" class="view">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h1>Chỉnh sửa bong bóng thoại Gấu trúc 🐼</h1>
+            <p class="muted">Các câu cổ vũ tiếng Trung sẽ hiển thị ngẫu nhiên khi học viên bấm vào chú gấu trúc chạy trên cả 5 trang.</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="btn-refresh-panda">Làm mới</button>
+        </div>
+
+        <div class="shared-start-row" style="max-width:100%; margin-bottom:16px;">
+          <input type="text" id="panda-new-text" class="input zh" maxlength="200" placeholder="Nhập câu cổ vũ mới (ví dụ: 加油！(Jiāyóu!) — Cố lên nhé!)" />
+          <button class="btn btn-primary" id="btn-add-panda-msg">+ Thêm câu thoại</button>
+        </div>
+
+        <div id="panda-msg-list" class="history-list"></div>
       </div>
     </section>
   </main>

@@ -4,13 +4,13 @@
   const showToast = window.hskShowToast;
 
   const SYLLABUS_2025 = [
-    { level: "HSK 1", newWords: "300", cumulative: "300" },
-    { level: "HSK 2", newWords: "200", cumulative: "500" },
-    { level: "HSK 3", newWords: "500", cumulative: "1.000" },
-    { level: "HSK 4", newWords: "1.000", cumulative: "2.000" },
-    { level: "HSK 5", newWords: "1.600", cumulative: "3.600" },
-    { level: "HSK 6", newWords: "1.800", cumulative: "5.400" },
-    { level: "HSK 7-9", newWords: "5.600", cumulative: "11.000" }
+    { level: "HSK 1", newWords: "149", cumulative: "149" },
+    { level: "HSK 2", newWords: "150", cumulative: "299" },
+    { level: "HSK 3", newWords: "295", cumulative: "594" },
+    { level: "HSK 4", newWords: "600", cumulative: "1.194" },
+    { level: "HSK 5", newWords: "1.295", cumulative: "2.489" },
+    { level: "HSK 6", newWords: "2.513", cumulative: "5.002" },
+    { level: "HSK 7-9", newWords: "5.697", cumulative: "10.699" }
   ];
 
   const PAGE_SIZE = 30;
@@ -239,6 +239,7 @@
     searchTimer = setTimeout(() => runServerSearch(true), 280);
   });
 
+  if (window.hskInitDrawer) window.hskInitDrawer();
   if (window.hskTrackVisit) window.hskTrackVisit("Từ vựng HSK 3.0");
   renderSyllabusTable();
   runServerSearch(true);

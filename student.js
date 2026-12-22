@@ -25,15 +25,26 @@
     } catch {}
   }
 
-  // Tabs
-  document.querySelectorAll(".nav-btn[data-tab]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const tab = btn.dataset.tab;
-      document.querySelectorAll(".nav-btn[data-tab]").forEach((b) => b.classList.toggle("active", b === btn));
-      document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${tab}`));
-      if (tab === "history") renderHistory();
+  // Tabs & Drawer
+  if (window.hskInitDrawer) window.hskInitDrawer();
+
+  function activateStudentTab(tab) {
+    document.querySelectorAll(".sidenav-btn[data-tab]").forEach((b) => {
+      b.classList.toggle("active", b.dataset.tab === tab);
     });
+    document.querySelectorAll(".view").forEach((v) => {
+      v.classList.toggle("active", v.id === `view-${tab}`);
+    });
+    if (tab === "history") renderHistory();
+  }
+
+  document.querySelectorAll(".sidenav-btn[data-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => activateStudentTab(btn.dataset.tab));
   });
+
+  if (window.location.hash === "#history") {
+    activateStudentTab("history");
+  }
 
   // Load Exam by Slug from Server (NO answers returned)
   async function loadExamBySlug(slug) {

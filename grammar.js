@@ -167,6 +167,7 @@
   document.getElementById("grammar-category").addEventListener("change", applyFilter);
   document.getElementById("grammar-search").addEventListener("input", applyFilter);
 
+  if (window.hskInitDrawer) window.hskInitDrawer();
   if (window.hskTrackVisit) window.hskTrackVisit("Ngữ pháp HSK 3.0");
   loadGrammar();
 })();
