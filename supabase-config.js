@@ -294,66 +294,70 @@ function mountStudentAuthWidget(nav, beforeEl) {
   `;
   beforeEl.parentNode.insertBefore(box, beforeEl);
 
-  // Create Auth & Profile Modal once in document.body
-  if (!document.getElementById("hsk-auth-modal")) {
+  // Lazy-mount Auth & Profile Modal ONLY when user clicks (prevents browser password autofill from leaking into search boxes!)
+  function openModal(mode) {
+    const existing = document.getElementById("hsk-auth-modal");
+    if (existing) existing.remove();
+
+    const isProfile = mode === "profile";
     const modal = document.createElement("div");
     modal.id = "hsk-auth-modal";
-    modal.className = "hsk-modal-backdrop hidden";
+    modal.className = "hsk-modal-backdrop";
     modal.innerHTML = `
       <div class="hsk-modal-card" role="dialog" aria-modal="true" aria-labelledby="hsk-modal-title">
         <div class="section-head" style="margin-bottom:12px;">
-          <h2 id="hsk-modal-title" style="margin:0; font-size:18px;">Tài khoản Học viên</h2>
+          <h2 id="hsk-modal-title" style="margin:0; font-size:18px;">${isProfile ? "Hồ sơ Học viên" : "Tài khoản Học viên"}</h2>
           <button type="button" id="hsk-modal-close" class="sidenav-close-btn" style="display:inline-flex;">&times;</button>
         </div>
 
         <!-- Guest View -->
-        <div id="hsk-modal-guest-view">
+        <div id="hsk-modal-guest-view" class="${isProfile ? "hidden" : ""}">
           <div class="hsk-modal-tabs">
             <button type="button" class="hsk-mtab active" data-mtab="login">Đăng nhập</button>
             <button type="button" class="hsk-mtab" data-mtab="signup">Đăng ký</button>
             <button type="button" class="hsk-mtab" data-mtab="reset">Quên MK</button>
           </div>
 
-          <div id="hsk-mform-login">
+          <form id="hsk-mform-login" onsubmit="return false;">
             <div class="field" style="margin-bottom:10px;">
               <label for="st-login-email">Email</label>
-              <input type="email" id="st-login-email" class="input" placeholder="hocvien@example.com" />
+              <input type="email" id="st-login-email" class="input" autocomplete="username" placeholder="hocvien@example.com" />
             </div>
             <div class="field" style="margin-bottom:12px;">
               <label for="st-login-pass">Mật khẩu</label>
-              <input type="password" id="st-login-pass" class="input" placeholder="••••••••" />
+              <input type="password" id="st-login-pass" class="input" autocomplete="current-password" placeholder="••••••••" />
             </div>
-            <button type="button" id="st-btn-login" class="btn btn-primary" style="width:100%;">Đăng nhập</button>
-          </div>
+            <button type="submit" id="st-btn-login" class="btn btn-primary" style="width:100%;">Đăng nhập</button>
+          </form>
 
-          <div id="hsk-mform-signup" class="hidden">
+          <form id="hsk-mform-signup" class="hidden" onsubmit="return false;">
             <div class="field" style="margin-bottom:8px;">
               <label for="st-reg-name">Họ và tên</label>
-              <input type="text" id="st-reg-name" class="input" placeholder="Ví dụ: Nguyễn Minh Anh" />
+              <input type="text" id="st-reg-name" class="input" autocomplete="name" placeholder="Ví dụ: Nguyễn Minh Anh" />
             </div>
             <div class="field" style="margin-bottom:8px;">
               <label for="st-reg-class">Lớp (tùy chọn)</label>
-              <input type="text" id="st-reg-class" class="input" placeholder="Ví dụ: HSK 1 - K12" />
+              <input type="text" id="st-reg-class" class="input" autocomplete="off" placeholder="Ví dụ: HSK 1 - K12" />
             </div>
             <div class="field" style="margin-bottom:8px;">
               <label for="st-reg-email">Email</label>
-              <input type="email" id="st-reg-email" class="input" placeholder="hocvien@example.com" />
+              <input type="email" id="st-reg-email" class="input" autocomplete="email" placeholder="hocvien@example.com" />
             </div>
             <div class="field" style="margin-bottom:12px;">
               <label for="st-reg-pass">Mật khẩu (tối thiểu 6 ký tự)</label>
-              <input type="password" id="st-reg-pass" class="input" placeholder="••••••••" />
+              <input type="password" id="st-reg-pass" class="input" autocomplete="new-password" placeholder="••••••••" />
             </div>
-            <button type="button" id="st-btn-signup" class="btn btn-primary" style="width:100%;">Tạo tài khoản Học viên</button>
-          </div>
+            <button type="submit" id="st-btn-signup" class="btn btn-primary" style="width:100%;">Tạo tài khoản Học viên</button>
+          </form>
 
-          <div id="hsk-mform-reset" class="hidden">
+          <form id="hsk-mform-reset" class="hidden" onsubmit="return false;">
             <p class="muted" style="font-size:13px; margin-bottom:10px;">Nhập Email đã đăng ký, hệ thống sẽ gửi link đặt lại mật khẩu mới.</p>
             <div class="field" style="margin-bottom:12px;">
               <label for="st-reset-email">Email tài khoản</label>
-              <input type="email" id="st-reset-email" class="input" placeholder="hocvien@example.com" />
+              <input type="email" id="st-reset-email" class="input" autocomplete="email" placeholder="hocvien@example.com" />
             </div>
-            <button type="button" id="st-btn-reset" class="btn btn-primary" style="width:100%;">Gửi link đặt lại mật khẩu</button>
-          </div>
+            <button type="submit" id="st-btn-reset" class="btn btn-primary" style="width:100%;">Gửi link đặt lại mật khẩu</button>
+          </form>
 
           <div class="hsk-divider"><span>hoặc</span></div>
           <button type="button" id="st-btn-google" class="btn btn-secondary" style="width:100%; justify-content:center; gap:8px;">
@@ -364,31 +368,36 @@ function mountStudentAuthWidget(nav, beforeEl) {
         </div>
 
         <!-- Profile View (Signed In) -->
-        <div id="hsk-modal-profile-view" class="hidden">
+        <div id="hsk-modal-profile-view" class="${isProfile ? "" : "hidden"}">
           <div class="field" style="margin-bottom:8px;">
             <label for="st-prof-name">Họ và tên (tự điền khi thi)</label>
-            <input type="text" id="st-prof-name" class="input" />
+            <input type="text" id="st-prof-name" class="input" autocomplete="name" />
           </div>
           <div class="field" style="margin-bottom:10px;">
             <label for="st-prof-class">Lớp</label>
-            <input type="text" id="st-prof-class" class="input" />
+            <input type="text" id="st-prof-class" class="input" autocomplete="off" />
           </div>
           <button type="button" id="st-btn-save-prof" class="btn btn-primary btn-sm" style="width:100%; margin-bottom:14px;">Lưu thông tin cá nhân</button>
 
-          <div style="border-top:1px solid var(--border); padding-top:12px;">
+          <form style="border-top:1px solid var(--border); padding-top:12px;" onsubmit="return false;">
             <div class="field" style="margin-bottom:8px;">
               <label for="st-prof-newpass">Đổi mật khẩu mới (tối thiểu 6 ký tự)</label>
-              <input type="password" id="st-prof-newpass" class="input" placeholder="Nhập mật khẩu mới..." />
+              <input type="password" id="st-prof-newpass" class="input" autocomplete="new-password" placeholder="Nhập mật khẩu mới..." />
             </div>
-            <button type="button" id="st-btn-save-pass" class="btn btn-secondary btn-sm" style="width:100%;">Cập nhật mật khẩu</button>
-          </div>
+            <button type="submit" id="st-btn-save-pass" class="btn btn-secondary btn-sm" style="width:100%;">Cập nhật mật khẩu</button>
+          </form>
           <p id="st-prof-msg" class="tiny-hint" style="margin-top:10px; color:var(--primary);"></p>
         </div>
       </div>
     `;
     document.body.appendChild(modal);
 
-    const closeModal = () => modal.classList.add("hidden");
+    if (isProfile && window.hskCurrentStudent.profile) {
+      modal.querySelector("#st-prof-name").value = window.hskCurrentStudent.profile.full_name || "";
+      modal.querySelector("#st-prof-class").value = window.hskCurrentStudent.profile.class_name || "";
+    }
+
+    const closeModal = () => modal.remove();
     modal.querySelector("#hsk-modal-close").addEventListener("click", closeModal);
     modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
 
@@ -411,7 +420,6 @@ function mountStudentAuthWidget(nav, beforeEl) {
       msg.textContent = "Đang đăng nhập...";
       const { error } = await window.sb.auth.signInWithPassword({ email, password });
       if (error) return (msg.textContent = "Đăng nhập thất bại: " + error.message);
-      msg.textContent = "";
       closeModal();
       window.hskShowToast("Đăng nhập thành công!");
     });
@@ -434,7 +442,6 @@ function mountStudentAuthWidget(nav, beforeEl) {
         if (full_name || class_name) {
           await window.sb.from("profiles").update({ full_name, class_name }).eq("id", data.user.id);
         }
-        msg.textContent = "";
         closeModal();
         window.hskShowToast("Đăng ký và đăng nhập thành công!");
       } else {
@@ -489,19 +496,6 @@ function mountStudentAuthWidget(nav, beforeEl) {
       msg.textContent = "";
       window.hskShowToast("Đã cập nhật mật khẩu mới!");
     });
-  }
-
-  const modal = document.getElementById("hsk-auth-modal");
-  function openModal(mode) {
-    const isProfile = mode === "profile";
-    modal.querySelector("#hsk-modal-title").textContent = isProfile ? "Hồ sơ Học viên" : "Tài khoản Học viên";
-    modal.querySelector("#hsk-modal-guest-view").classList.toggle("hidden", isProfile);
-    modal.querySelector("#hsk-modal-profile-view").classList.toggle("hidden", !isProfile);
-    if (isProfile && window.hskCurrentStudent.profile) {
-      modal.querySelector("#st-prof-name").value = window.hskCurrentStudent.profile.full_name || "";
-      modal.querySelector("#st-prof-class").value = window.hskCurrentStudent.profile.class_name || "";
-    }
-    modal.classList.remove("hidden");
   }
 
   box.querySelector("#hsk-btn-open-auth").addEventListener("click", () => openModal("guest"));
