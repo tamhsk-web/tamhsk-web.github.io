@@ -470,7 +470,8 @@
     showToast("Đã xóa lịch sử trên thiết bị này.");
   });
 
-  // Auto-load if URL has ?exam=slug or ?practice_level=X&practice_skill=grammar
+  // Track page visit & auto-load if URL has ?exam=slug or ?practice_level=X&practice_skill=grammar
+  if (window.hskTrackVisit) window.hskTrackVisit("Trang chủ");
   const params = new URLSearchParams(window.location.search);
   const examSlug = params.get("exam");
   const pLevel = params.get("practice_level");

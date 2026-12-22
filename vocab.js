@@ -239,6 +239,7 @@
     searchTimer = setTimeout(() => runServerSearch(true), 280);
   });
 
+  if (window.hskTrackVisit) window.hskTrackVisit("Từ vựng HSK 3.0");
   renderSyllabusTable();
   runServerSearch(true);
 })();

@@ -28,6 +28,7 @@
         <button class="nav-btn hidden" data-tab="vocab-mgr" id="tab-vocab-mgr">Từ vựng HSK 3.0</button>
         <button class="nav-btn hidden" data-tab="grammar-mgr" id="tab-grammar-mgr">Ngữ pháp HSK 3.0</button>
         <button class="nav-btn hidden" data-tab="hanzi-mgr" id="tab-hanzi-mgr">Chữ Hán (汉字)</button>
+        <button class="nav-btn hidden" data-tab="analytics" id="tab-analytics">Thống kê</button>
         <a class="nav-btn" href="index.html" style="text-decoration:none;">← Trang Học viên</a>
         <button class="nav-btn hidden" id="btn-logout" style="color: var(--primary);">Đăng xuất</button>
       </nav>
@@ -126,6 +127,10 @@
                 </select>
               </div>
               <div class="field field-span-2">
+                <label for="cq-lesson">Bài học (tùy chọn, ví dụ: Bài 09)</label>
+                <input type="text" id="cq-lesson" class="input" placeholder="Ví dụ: Bài 9" />
+              </div>
+              <div class="field field-span-2">
                 <label for="cq-passage">Đoạn văn (chỉ cần cho Đọc hiểu)</label>
                 <textarea id="cq-passage" class="input" rows="2" placeholder="Nhập đoạn văn tiếng Trung..."></textarea>
               </div>
@@ -176,11 +181,12 @@
             </div>
           </div>
 
-          <!-- Question Bank -->
+          <!-- Question Library -->
           <div class="card">
             <div class="section-head">
-              <h2>Ngân hàng câu hỏi (<span id="bank-count">0</span>)</h2>
+              <h2>Thư viện câu hỏi (<span id="bank-count">0</span>)</h2>
               <div class="actions-row">
+                <button class="btn btn-secondary btn-sm" id="btn-select-filtered">Chọn tất cả đang lọc</button>
                 <button class="btn btn-secondary btn-sm" id="btn-auto-pick">Chọn ngẫu nhiên 10 câu</button>
                 <label class="btn btn-primary btn-sm" style="cursor:pointer;">
                   Nhập hàng loạt Excel / CSV
@@ -190,7 +196,7 @@
               </div>
             </div>
 
-            <div class="bank-filters">
+            <div class="bank-filters" style="grid-template-columns: 140px 140px 150px 1fr;">
               <select id="bank-filter-level" class="input input-sm">
                 <option value="all">Mọi cấp độ</option>
                 <option value="1">HSK 1</option>
@@ -199,6 +205,9 @@
                 <option value="4">HSK 4</option>
                 <option value="5">HSK 5</option>
                 <option value="6">HSK 6</option>
+              </select>
+              <select id="bank-filter-lesson" class="input input-sm">
+                <option value="all">Tất cả các bài</option>
               </select>
               <select id="bank-filter-skill" class="input input-sm">
                 <option value="all">Mọi dạng bài</option>
@@ -283,11 +292,24 @@
                 <th>Điểm</th>
                 <th>Thời gian</th>
                 <th>Nộp lúc</th>
+                <th>Chi tiết</th>
               </tr>
             </thead>
             <tbody id="gradebook-tbody"></tbody>
           </table>
         </div>
+      </div>
+
+      <!-- Student Submission Detail Review -->
+      <div id="submission-detail-card" class="card hidden">
+        <div class="section-head">
+          <div>
+            <h2 id="sub-detail-title">Chi tiết bài làm</h2>
+            <p class="muted" id="sub-detail-meta"></p>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="btn-close-sub-detail">Đóng chi tiết</button>
+        </div>
+        <div id="sub-detail-list" class="questions-stack"></div>
       </div>
     </section>
 
@@ -502,6 +524,66 @@
         </div>
         <div class="actions-row" style="margin-top:12px;">
           <button class="btn btn-primary" id="btn-save-hanzi">Lưu chữ Hán lên máy chủ</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ANALYTICS VIEW ==================== -->
+    <section id="view-analytics" class="view">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h1>Thống kê truy cập hệ thống</h1>
+            <p class="muted">Ghi nhận tự động qua máy chủ bảo mật (chỉ tài khoản Giáo viên mới xem được).</p>
+          </div>
+          <div class="actions-row">
+            <button class="btn btn-secondary btn-sm" id="btn-refresh-analytics">Làm mới</button>
+            <button class="btn btn-primary btn-sm" id="btn-export-analytics-csv">Xuất CSV</button>
+          </div>
+        </div>
+
+        <div class="stats-grid" id="analytics-summary-grid">
+          <div class="stat-tile"><div class="muted">Tổng lượt truy cập</div><strong id="stat-total">0</strong></div>
+          <div class="stat-tile"><div class="muted">Hôm nay</div><strong id="stat-today">0</strong></div>
+          <div class="stat-tile"><div class="muted">7 ngày qua</div><strong id="stat-7d">0</strong></div>
+          <div class="stat-tile"><div class="muted">Số IP duy nhất</div><strong id="stat-ips">0</strong></div>
+        </div>
+
+        <div class="form-grid" style="margin-top:14px;">
+          <div class="q-explain" style="margin-top:0;">
+            <strong>Theo thiết bị:</strong>
+            <div id="stat-devices" class="q-tags" style="margin-top:8px;"></div>
+          </div>
+          <div class="q-explain" style="margin-top:0;">
+            <strong>Theo trình duyệt:</strong>
+            <div id="stat-browsers" class="q-tags" style="margin-top:8px;"></div>
+          </div>
+          <div class="q-explain field-span-2" style="margin-top:0;">
+            <strong>Theo trang được xem:</strong>
+            <div id="stat-pages" class="q-tags" style="margin-top:8px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <h2>Lịch sử truy cập gần đây (200 lượt mới nhất)</h2>
+        </div>
+        <div class="table-wrap">
+          <table class="grade-table">
+            <thead>
+              <tr>
+                <th>Thời gian</th>
+                <th>Trang</th>
+                <th>Địa chỉ IP</th>
+                <th>Thiết bị</th>
+                <th>Hệ điều hành</th>
+                <th>Trình duyệt</th>
+                <th>Màn hình</th>
+              </tr>
+            </thead>
+            <tbody id="analytics-tbody"></tbody>
+          </table>
         </div>
       </div>
     </section>

@@ -1,0 +1,4 @@
+# Không đẩy file CSV bài tập/bảng điểm cục bộ lên GitHub công khai
+*.csv
+*.xlsx
+*.xls

@@ -21,6 +21,7 @@
     document.getElementById("tab-vocab-mgr").classList.toggle("hidden", !isAuth);
     document.getElementById("tab-grammar-mgr").classList.toggle("hidden", !isAuth);
     document.getElementById("tab-hanzi-mgr").classList.toggle("hidden", !isAuth);
+    document.getElementById("tab-analytics").classList.toggle("hidden", !isAuth);
     document.getElementById("btn-logout").classList.toggle("hidden", !isAuth);
 
     if (isAuth) {
@@ -89,6 +90,7 @@
       v.classList.toggle("active", v.id === `view-${tab}`);
     });
     if (tab === "exams") loadMyExams();
+    if (tab === "analytics") loadAnalytics();
   }
 
   document.querySelectorAll(".nav-btn[data-tab]").forEach((btn) => {
@@ -99,35 +101,54 @@
   async function loadQuestionBank() {
     const { data, error } = await sb
       .from("questions")
-      .select("id, code, is_system, level, skill, passage, prompt, zh, pinyin, options, answer, explain")
+      .select("id, code, is_system, level, skill, lesson, passage, prompt, zh, pinyin, options, answer, explain")
       .order("is_system", { ascending: true })
       .order("level", { ascending: true })
       .order("created_at", { ascending: false });
 
     if (error) {
-      showToast("Lỗi tải ngân hàng câu hỏi: " + error.message);
+      showToast("Lỗi tải thư viện câu hỏi: " + error.message);
       return;
     }
     allQuestions = data || [];
     document.getElementById("bank-count").textContent = allQuestions.length;
+
+    // Populate Lesson dropdown dynamically
+    const lessons = [...new Set(allQuestions.map((q) => q.lesson).filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b, "vi", { numeric: true })
+    );
+    const lessonSel = document.getElementById("bank-filter-lesson");
+    const prevVal = lessonSel.value;
+    lessonSel.innerHTML =
+      `<option value="all">Tất cả các bài</option>` +
+      lessons.map((l) => `<option value="${escapeHTML(l)}">${escapeHTML(l)}</option>`).join("");
+    if (lessons.includes(prevVal)) lessonSel.value = prevVal;
+
     renderTeacherBank();
   }
 
-  function renderTeacherBank() {
+  function getFilteredBankQuestions() {
     const level = document.getElementById("bank-filter-level").value;
+    const lesson = document.getElementById("bank-filter-lesson").value;
     const skill = document.getElementById("bank-filter-skill").value;
     const qText = document.getElementById("bank-search").value.trim().toLowerCase();
 
     let list = allQuestions;
     if (level !== "all") list = list.filter((q) => String(q.level) === level);
+    if (lesson !== "all") list = list.filter((q) => q.lesson === lesson);
     if (skill !== "all") list = list.filter((q) => q.skill === skill);
     if (qText) {
       list = list.filter((q) =>
-        `${q.zh || ""} ${q.pinyin || ""} ${q.prompt} ${q.passage || ""} ${(q.options || []).join(" ")}`
+        `${q.zh || ""} ${q.pinyin || ""} ${q.prompt} ${q.lesson || ""} ${q.passage || ""} ${(q.options || []).join(" ")}`
           .toLowerCase()
           .includes(qText)
       );
     }
+    return list;
+  }
+
+  function renderTeacherBank() {
+    const list = getFilteredBankQuestions();
 
     const container = document.getElementById("teacher-bank-list");
     if (list.length === 0) {
@@ -144,6 +165,7 @@
             <div class="bank-item-body">
               <div class="q-tags">
                 <span class="badge badge-red">HSK ${q.level}</span>
+                ${q.lesson ? `<span class="badge badge-green">${escapeHTML(q.lesson)}</span>` : ""}
                 <span class="badge badge-gray">${SKILL_LABELS[q.skill] || q.skill}</span>
                 ${!q.is_system ? `<span class="badge badge-amber">Tự soạn</span>` : ""}
               </div>
@@ -226,15 +248,29 @@
   }
 
   document.getElementById("bank-filter-level").addEventListener("change", renderTeacherBank);
+  document.getElementById("bank-filter-lesson").addEventListener("change", renderTeacherBank);
   document.getElementById("bank-filter-skill").addEventListener("change", renderTeacherBank);
   document.getElementById("bank-search").addEventListener("input", renderTeacherBank);
 
+  document.getElementById("btn-select-filtered").addEventListener("click", () => {
+    const filtered = getFilteredBankQuestions();
+    if (filtered.length === 0) {
+      showToast("Không có câu hỏi nào trong bộ lọc hiện tại.");
+      return;
+    }
+    let added = 0;
+    filtered.forEach((q) => {
+      if (!selectedIds.includes(q.id)) {
+        selectedIds.push(q.id);
+        added++;
+      }
+    });
+    renderTeacherBank();
+    showToast(`Đã thêm ${added} câu đang lọc vào đề (tổng ${selectedIds.length} câu).`);
+  });
+
   document.getElementById("btn-auto-pick").addEventListener("click", () => {
-    const level = document.getElementById("bank-filter-level").value;
-    const skill = document.getElementById("bank-filter-skill").value;
-    let pool = [...allQuestions];
-    if (level !== "all") pool = pool.filter((q) => String(q.level) === level);
-    if (skill !== "all") pool = pool.filter((q) => q.skill === skill);
+    const pool = [...getFilteredBankQuestions()];
 
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -253,9 +289,9 @@
 
   // Bulk Import Excel / CSV
   document.getElementById("btn-download-template").addEventListener("click", () => {
-    const header = ["level", "skill", "passage", "prompt", "zh", "pinyin", "opt_a", "opt_b", "opt_c", "opt_d", "answer", "explain"];
-    const sample1 = [1, "vocab", "", "Chọn nghĩa đúng của từ:", "朋友", "péngyou", "Bạn bè", "Giáo viên", "Học sinh", "Bác sĩ", "A", "朋友 (péngyou) nghĩa là bạn bè."];
-    const sample2 = [2, "fill", "", "Chọn từ điền vào chỗ trống:", "我___去过北京。", "Wǒ ___ qùguo Běijīng.", "不", "没", "很", "也", "B", "Phủ định của V+过 dùng 没."];
+    const header = ["level", "lesson", "skill", "passage", "prompt", "zh", "pinyin", "opt_a", "opt_b", "opt_c", "opt_d", "answer", "explain"];
+    const sample1 = [1, "Bài 01", "vocab", "", "Chọn nghĩa đúng của từ:", "朋友", "péngyou", "Bạn bè", "Giáo viên", "Học sinh", "Bác sĩ", "A", "朋友 (péngyou) nghĩa là bạn bè."];
+    const sample2 = [2, "Bài 05", "fill", "", "Chọn từ điền vào chỗ trống:", "我___去过北京。", "Wǒ ___ qùguo Běijīng.", "不", "没", "很", "也", "B", "Phủ định của V+过 dùng 没."];
     const rows = [header, sample1, sample2]
       .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
       .join("\n");
@@ -298,6 +334,11 @@
         const skill = VALID_SKILLS.has(skillRaw) ? skillRaw : "vocab";
         const passage = String(r.passage ?? r.doan_van ?? "").trim() || null;
         const prompt = String(r.prompt ?? r.cau_hoi ?? "Chọn đáp án đúng:").trim() || "Chọn đáp án đúng:";
+        let lesson = String(r.lesson ?? r["Bài"] ?? r.bai ?? "").trim() || null;
+        if (!lesson) {
+          const lm = prompt.match(/\[(Bài\s*\d+)/i);
+          if (lm) lesson = lm[1].trim();
+        }
         const zh = String(r.zh ?? r.tieng_trung ?? "").trim() || null;
         const pinyin = String(r.pinyin ?? "").trim() || null;
         const optA = String(r.opt_a ?? r.A ?? r.a ?? "").trim();
@@ -316,6 +357,7 @@
           is_system: false,
           level,
           skill,
+          lesson,
           passage,
           prompt,
           zh,
@@ -365,6 +407,7 @@
     if (!currentUser) return;
     const level = parseInt(document.getElementById("cq-level").value, 10);
     const skill = document.getElementById("cq-skill").value;
+    const lesson = document.getElementById("cq-lesson").value.trim() || null;
     const passage = document.getElementById("cq-passage").value.trim() || null;
     const prompt = document.getElementById("cq-prompt").value.trim() || "Chọn đáp án đúng:";
     const zh = document.getElementById("cq-zh").value.trim() || null;
@@ -385,6 +428,7 @@
         is_system: false,
         level,
         skill,
+        lesson,
         passage,
         prompt,
         zh,
@@ -641,9 +685,10 @@
   }
 
   async function openGradebook(examId, title) {
+    document.getElementById("submission-detail-card").classList.add("hidden");
     const { data, error } = await sb
       .from("submissions")
-      .select("id, student_name, student_class, correct_count, total_count, score_pct, duration_sec, submitted_at")
+      .select("id, student_name, student_class, answers, correct_count, total_count, score_pct, duration_sec, submitted_at")
       .eq("exam_id", examId)
       .order("submitted_at", { ascending: false });
 
@@ -661,7 +706,7 @@
 
     const tbody = document.getElementById("gradebook-tbody");
     if (rows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" class="muted" style="text-align:center; padding:18px;">Chưa có học viên nào nộp bài.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="muted" style="text-align:center; padding:18px;">Chưa có học viên nào nộp bài.</td></tr>`;
     } else {
       tbody.innerHTML = rows
         .map((r, i) => {
@@ -676,15 +721,198 @@
               <td><span class="badge ${r.score_pct >= 65 ? "badge-green" : "badge-amber"}">${r.score_pct}%</span></td>
               <td>${m}p ${s}s</td>
               <td>${new Date(r.submitted_at).toLocaleString("vi-VN")}</td>
+              <td><button class="btn btn-secondary btn-sm" data-view-sub="${i}">Xem bài làm</button></td>
             </tr>
           `;
         })
         .join("");
+
+      tbody.querySelectorAll("[data-view-sub]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const row = rows[parseInt(btn.dataset.viewSub, 10)];
+          if (row) openSubmissionDetail(examId, title, row);
+        });
+      });
     }
 
     document.getElementById("gradebook-card").classList.remove("hidden");
     document.getElementById("gradebook-card").scrollIntoView({ behavior: "smooth" });
   }
+
+  async function openSubmissionDetail(examId, examTitle, submission) {
+    const { data, error } = await sb
+      .from("exam_questions")
+      .select("position, questions(id, level, skill, passage, prompt, zh, pinyin, options, answer, explain)")
+      .eq("exam_id", examId)
+      .order("position", { ascending: true });
+
+    if (error) {
+      showToast("Lỗi tải chi tiết bài làm: " + error.message);
+      return;
+    }
+
+    const ansObj = submission.answers || {};
+    document.getElementById("sub-detail-title").textContent =
+      `Bài làm của ${submission.student_name} — ${examTitle}`;
+    document.getElementById("sub-detail-meta").textContent =
+      `Lớp: ${submission.student_class || "—"} • Kết quả: ${submission.correct_count}/${submission.total_count} (${submission.score_pct}%) • Nộp lúc: ${new Date(submission.submitted_at).toLocaleString("vi-VN")}`;
+
+    const listEl = document.getElementById("sub-detail-list");
+    const qs = (data || []).map((row) => row.questions).filter(Boolean);
+
+    if (qs.length === 0) {
+      listEl.innerHTML = `<p class="muted">Không tìm thấy câu hỏi của đề này (có thể câu hỏi đã bị xóa).</p>`;
+    } else {
+      listEl.innerHTML = qs
+        .map((q, idx) => {
+          const rawChosen = ansObj[q.id];
+          const hasChosen = rawChosen !== undefined && rawChosen !== null && rawChosen !== "";
+          const chosen = hasChosen ? parseInt(rawChosen, 10) : -1;
+          const isCorrect = chosen === q.answer;
+
+          const statusBadge = !hasChosen
+            ? `<span class="badge badge-gray">Bỏ trống</span>`
+            : isCorrect
+              ? `<span class="badge badge-green">Đúng ✓</span>`
+              : `<span class="badge badge-red">Sai ✗ (Chọn ${LETTERS[chosen] || "?"})</span>`;
+
+          const optsHTML = (q.options || [])
+            .map((opt, optIdx) => {
+              let cls = "option-btn";
+              if (optIdx === q.answer) cls += " correct";
+              else if (optIdx === chosen && chosen !== q.answer) cls += " wrong";
+              return `
+                <div class="${cls}" style="cursor:default;">
+                  <span class="opt-letter">${LETTERS[optIdx]}</span>
+                  <span class="zh">${escapeHTML(opt)}</span>
+                </div>
+              `;
+            })
+            .join("");
+
+          return `
+            <article class="q-card">
+              <div class="q-header">
+                <div class="q-tags">
+                  <span class="q-num">Câu ${idx + 1}</span>
+                  ${statusBadge}
+                </div>
+                <span class="muted">Đáp án đúng: <strong>${LETTERS[q.answer]}</strong></span>
+              </div>
+              ${q.passage ? `<div class="q-passage zh">${escapeHTML(q.passage)}</div>` : ""}
+              <div class="q-prompt">${escapeHTML(q.prompt)}</div>
+              ${q.zh ? `<div class="q-zh zh">${escapeHTML(q.zh)}</div>` : ""}
+              <div class="options-grid">${optsHTML}</div>
+            </article>
+          `;
+        })
+        .join("");
+    }
+
+    document.getElementById("submission-detail-card").classList.remove("hidden");
+    document.getElementById("submission-detail-card").scrollIntoView({ behavior: "smooth" });
+  }
+
+  document.getElementById("btn-close-sub-detail").addEventListener("click", () => {
+    document.getElementById("submission-detail-card").classList.add("hidden");
+  });
+
+  // ==================== ANALYTICS ====================
+  let cachedVisits = [];
+
+  async function loadAnalytics() {
+    if (!currentUser) return;
+    const { data, error } = await sb
+      .from("page_visits")
+      .select("id, page, ip_address, device_type, os_name, browser_name, screen_size, visited_at")
+      .order("visited_at", { ascending: false })
+      .limit(500);
+
+    if (error) {
+      showToast("Lỗi tải thống kê truy cập: " + error.message);
+      return;
+    }
+
+    const rows = data || [];
+    cachedVisits = rows;
+
+    const now = Date.now();
+    const todayStr = new Date().toLocaleDateString("vi-VN");
+    const todayCount = rows.filter((r) => new Date(r.visited_at).toLocaleDateString("vi-VN") === todayStr).length;
+    const sevenDaysCount = rows.filter((r) => now - new Date(r.visited_at).getTime() <= 7 * 86400 * 1000).length;
+    const uniqueIps = new Set(rows.map((r) => r.ip_address).filter(Boolean)).size;
+
+    document.getElementById("stat-total").textContent = rows.length;
+    document.getElementById("stat-today").textContent = todayCount;
+    document.getElementById("stat-7d").textContent = sevenDaysCount;
+    document.getElementById("stat-ips").textContent = uniqueIps;
+
+    const renderChips = (elId, key) => {
+      const counts = {};
+      rows.forEach((r) => {
+        const k = r[key] || "Khác";
+        counts[k] = (counts[k] || 0) + 1;
+      });
+      const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      document.getElementById(elId).innerHTML = sorted.length
+        ? sorted.map(([k, v]) => `<span class="badge badge-gray">${escapeHTML(k)}: <strong>${v}</strong></span>`).join("")
+        : `<span class="muted">Chưa có dữ liệu</span>`;
+    };
+
+    renderChips("stat-devices", "device_type");
+    renderChips("stat-browsers", "browser_name");
+    renderChips("stat-pages", "page");
+
+    const tbody = document.getElementById("analytics-tbody");
+    if (rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="muted" style="text-align:center; padding:18px;">Chưa có lượt truy cập nào được ghi nhận.</td></tr>`;
+    } else {
+      tbody.innerHTML = rows
+        .slice(0, 200)
+        .map(
+          (r) => `
+          <tr>
+            <td>${new Date(r.visited_at).toLocaleString("vi-VN")}</td>
+            <td><strong>${escapeHTML(r.page)}</strong></td>
+            <td><code>${escapeHTML(r.ip_address || "—")}</code></td>
+            <td>${escapeHTML(r.device_type)}</td>
+            <td>${escapeHTML(r.os_name)}</td>
+            <td>${escapeHTML(r.browser_name)}</td>
+            <td>${escapeHTML(r.screen_size || "—")}</td>
+          </tr>
+        `
+        )
+        .join("");
+    }
+  }
+
+  document.getElementById("btn-refresh-analytics").addEventListener("click", loadAnalytics);
+  document.getElementById("btn-export-analytics-csv").addEventListener("click", () => {
+    if (!cachedVisits.length) return showToast("Chưa có dữ liệu thống kê để xuất.");
+    const header = ["Thời gian", "Trang", "IP", "Thiết bị", "Hệ điều hành", "Trình duyệt", "Màn hình"];
+    const lines = [
+      header.join(","),
+      ...cachedVisits.map((r) =>
+        [
+          new Date(r.visited_at).toLocaleString("vi-VN"),
+          r.page,
+          r.ip_address || "",
+          r.device_type,
+          r.os_name,
+          r.browser_name,
+          r.screen_size || ""
+        ]
+          .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+          .join(",")
+      )
+    ];
+    const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "thong-ke-truy-cap-hsk.csv";
+    a.click();
+    showToast("Đã xuất file thống kê CSV!");
+  });
 
   document.getElementById("btn-refresh-exams").addEventListener("click", loadMyExams);
   document.getElementById("btn-close-gradebook").addEventListener("click", () => {

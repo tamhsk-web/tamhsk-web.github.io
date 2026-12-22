@@ -43,5 +43,27 @@ window.hskSpeakChinese = function (text) {
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = "zh-CN";
   utter.rate = 0.9;
+  utter.onstart = () => window.dispatchEvent(new CustomEvent("hsk-tts-start"));
+  utter.onend = () => window.dispatchEvent(new CustomEvent("hsk-tts-end"));
+  utter.onerror = () => window.dispatchEvent(new CustomEvent("hsk-tts-end"));
   window.speechSynthesis.speak(utter);
+};
+
+// Ghi nhận lượt truy cập (mỗi phiên 1 lần/trang qua Edge Function bảo mật)
+window.hskTrackVisit = function (pageName) {
+  try {
+    const key = `hsk_visited_${pageName}`;
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, "1");
+    fetch(`${window.SUPABASE_URL}/functions/v1/log-visit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        page: pageName,
+        screen: `${window.screen.width}x${window.screen.height}`,
+        referrer: document.referrer || ""
+      }),
+      keepalive: true
+    }).catch(() => {});
+  } catch {}
 };
