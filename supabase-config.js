@@ -111,35 +111,50 @@ function mountStudentQuickSettings(nav) {
 
   const box = document.createElement("div");
   box.id = "hsk-student-settings";
-  box.className = "sidenav-settings-box";
+  box.className = "sidenav-settings-box sidenav-settings-compact";
   box.innerHTML = `
-    <div class="sidenav-settings-title">⚙️ Tùy chỉnh nhanh</div>
-    <div class="sidenav-setting-row">
-      <label for="hsk-voice-select">🔊 Giọng đọc</label>
-      <div style="display:flex; gap:4px; align-items:center;">
-        <select id="hsk-voice-select" class="input input-xs" style="flex:1; min-width:0;"></select>
-        <button type="button" id="hsk-voice-test" class="btn btn-secondary btn-xs" title="Nghe thử giọng đọc">▶</button>
+    <button type="button" id="hsk-settings-toggle-btn" class="sidenav-settings-trigger" aria-expanded="false">
+      <span>⚙️ Giọng đọc &amp; Hoạt ảnh</span>
+      <span class="sidenav-caret" id="hsk-settings-caret">▾</span>
+    </button>
+    <div id="hsk-settings-body" class="sidenav-settings-body hidden">
+      <div class="sidenav-setting-row">
+        <label for="hsk-voice-select">🔊 Giọng đọc</label>
+        <div style="display:flex; gap:4px; align-items:center;">
+          <select id="hsk-voice-select" class="input input-xs" style="flex:1; min-width:0;"></select>
+          <button type="button" id="hsk-voice-test" class="btn btn-secondary btn-xs" title="Nghe thử giọng đọc">▶</button>
+        </div>
       </div>
-    </div>
-    <div class="sidenav-setting-row">
-      <label for="hsk-rate-select">⚡ Tốc độ đọc</label>
-      <select id="hsk-rate-select" class="input input-xs">
-        <option value="0.65">0.65x — Chậm (HSK 1–2)</option>
-        <option value="0.85">0.85x — Vừa (Mặc định)</option>
-        <option value="1">1.0x — Chuẩn bản xứ</option>
-        <option value="1.15">1.15x — Nhanh</option>
-      </select>
-    </div>
-    <div class="sidenav-setting-toggle">
-      <span>🐼 Hoạt ảnh nhân vật</span>
-      <label class="hsk-switch" title="Bật hoặc tắt nhân vật hoạt ảnh chạy trên màn hình">
-        <input type="checkbox" id="hsk-mascot-toggle" ${mascotsOn ? "checked" : ""} />
-        <span class="hsk-switch-slider"></span>
-      </label>
+      <div class="sidenav-setting-row">
+        <label for="hsk-rate-select">⚡ Tốc độ</label>
+        <select id="hsk-rate-select" class="input input-xs">
+          <option value="0.65">0.65x (Chậm)</option>
+          <option value="0.85">0.85x (Vừa)</option>
+          <option value="1">1.0x (Chuẩn)</option>
+          <option value="1.15">1.15x (Nhanh)</option>
+        </select>
+      </div>
+      <div class="sidenav-setting-toggle">
+        <span>🐼 Hoạt ảnh</span>
+        <label class="hsk-switch" title="Bật hoặc tắt nhân vật hoạt ảnh chạy trên màn hình">
+          <input type="checkbox" id="hsk-mascot-toggle" ${mascotsOn ? "checked" : ""} />
+          <span class="hsk-switch-slider"></span>
+        </label>
+      </div>
     </div>
   `;
 
   footer.parentNode.insertBefore(box, footer);
+
+  // Toggle accordion open/close
+  const toggleBtn = box.querySelector("#hsk-settings-toggle-btn");
+  const settingsBody = box.querySelector("#hsk-settings-body");
+  const caret = box.querySelector("#hsk-settings-caret");
+  toggleBtn.addEventListener("click", () => {
+    const isOpen = settingsBody.classList.toggle("hidden") === false;
+    toggleBtn.setAttribute("aria-expanded", String(isOpen));
+    caret.textContent = isOpen ? "▴" : "▾";
+  });
 
   // Gắn khối Tài khoản Học viên (Đăng nhập Email/Google + Hồ sơ) ngay phía trên Tùy chỉnh nhanh
   mountStudentAuthWidget(nav, box);
@@ -256,21 +271,24 @@ function mountStudentAuthWidget(nav, beforeEl) {
 
   const box = document.createElement("div");
   box.id = "hsk-student-auth-box";
-  box.className = "sidenav-settings-box";
+  box.className = "sidenav-settings-box sidenav-auth-compact";
   box.innerHTML = `
     <div id="hsk-auth-guest">
-      <div class="sidenav-settings-title" style="margin-bottom:6px;">👤 Tài khoản Học viên</div>
-      <button type="button" id="hsk-btn-open-auth" class="btn btn-primary btn-xs" style="width:100%; justify-content:center;">Đăng nhập / Đăng ký</button>
+      <button type="button" id="hsk-btn-open-auth" class="btn btn-primary btn-xs" style="width:100%; justify-content:center;">👤 Đăng nhập / Đăng ký</button>
     </div>
     <div id="hsk-auth-signed" class="hidden">
-      <div class="sidenav-settings-title" style="display:flex; justify-content:space-between; align-items:center;">
-        <span id="hsk-auth-user-name" style="color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Học viên</span>
-        <span class="badge badge-green" id="hsk-auth-role-badge" style="font-size:10px; padding:1px 6px;">Học viên</span>
-      </div>
-      <div id="hsk-auth-user-email" style="font-size:11px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin:2px 0 6px;"></div>
-      <div style="display:flex; gap:6px;">
-        <button type="button" id="hsk-btn-open-profile" class="btn btn-secondary btn-xs" style="flex:1;">Hồ sơ</button>
-        <button type="button" id="hsk-btn-student-logout" class="btn btn-ghost btn-xs" style="flex:1; color:var(--primary);">Thoát</button>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+        <div style="min-width:0; flex:1;">
+          <div style="display:flex; align-items:center; gap:5px;">
+            <strong id="hsk-auth-user-name" style="font-size:12.5px; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Học viên</strong>
+            <span class="badge badge-green" id="hsk-auth-role-badge" style="font-size:10px; padding:1px 5px; flex-shrink:0;">HV</span>
+          </div>
+          <div id="hsk-auth-user-email" style="font-size:10.5px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></div>
+        </div>
+        <div style="display:flex; gap:4px; flex-shrink:0;">
+          <button type="button" id="hsk-btn-open-profile" class="btn btn-secondary btn-xs" title="Hồ sơ học viên">Hồ sơ</button>
+          <button type="button" id="hsk-btn-student-logout" class="btn btn-ghost btn-xs" style="color:var(--primary);" title="Đăng xuất">Thoát</button>
+        </div>
       </div>
     </div>
   `;

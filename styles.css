@@ -1566,3 +1566,57 @@ code {
   height: 1px;
   background: var(--border, #e6dfd5);
 }
+
+
+/* ==================== COMPACT SIDEBAR WIDGETS ==================== */
+.sidenav-auth-compact {
+  margin: 6px 10px 4px;
+  padding: 7px 9px;
+  gap: 4px;
+}
+
+.sidenav-settings-compact {
+  margin: 4px 10px 6px;
+  padding: 6px 9px;
+  gap: 0;
+}
+
+.sidenav-settings-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text, #1f1b18);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.sidenav-caret {
+  font-size: 12px;
+  color: var(--text-muted, #6f665d);
+}
+
+.sidenav-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--border, #e6dfd5);
+}
+
+.sidenav-settings-body.hidden {
+  display: none;
+}
+
+#hsk-student-settings .input-xs,
+#hsk-student-auth-box .btn-xs {
+  font-size: 12.5px !important;
+  padding: 4px 7px;
+  min-height: 28px;
+}
