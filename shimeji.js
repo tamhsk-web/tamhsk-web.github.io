@@ -49,10 +49,25 @@
 
   let quotes = [...FALLBACK_QUOTES];
   let shimejiRestMin = 5; // Mặc định nghỉ 5 phút sau 1 vòng đi qua-lại màn hình
-  let enabled = localStorage.getItem("hsk_shimeji_enabled") !== "off";
+  let globalShimejiEnabled = true;
+  let userShimejiEnabled = localStorage.getItem("hsk_shimeji_enabled") !== "off";
+  const isShimejiActive = () => globalShimejiEnabled && userShimejiEnabled;
   const savedSkin = localStorage.getItem("hsk_shimeji_skin");
   let skin = savedSkin === "kuro" ? "kuro" : "white";
   let mounted = false;
+
+  function syncStudentShimejiUI() {
+    const chk = document.getElementById("hsk-shimeji-toggle");
+    const sel = document.getElementById("hsk-shimeji-skin-select");
+    if (chk) {
+      const row = chk.closest(".sidenav-setting-toggle");
+      if (row) row.classList.toggle("hidden", !globalShimejiEnabled);
+    }
+    if (sel) {
+      const row = sel.closest(".sidenav-setting-row");
+      if (row) row.classList.toggle("hidden", !globalShimejiEnabled);
+    }
+  }
 
   // Đếm hành trình qua-lại màn hình (trái -> phải -> trái hoặc ngược lại = 1 vòng)
   let lastEdgeSide = null; // "left" | "right"
@@ -122,16 +137,27 @@
       if (!window.sb) return;
       const { data, error } = await window.sb
         .from("app_settings")
-        .select("value")
-        .eq("key", "shimeji_rest_min")
-        .maybeSingle();
-      if (!error && data && data.value !== undefined) {
-        const parsed = parseFloat(data.value);
-        if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 60) {
-          shimejiRestMin = parsed;
-        }
+        .select("key, value")
+        .in("key", ["shimeji_rest_min", "shimeji_enabled"]);
+      if (!error && data) {
+        data.forEach((row) => {
+          if (row.key === "shimeji_rest_min") {
+            const parsed = parseFloat(row.value);
+            if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 60) {
+              shimejiRestMin = parsed;
+            }
+          } else if (row.key === "shimeji_enabled") {
+            globalShimejiEnabled = row.value !== "off";
+          }
+        });
       }
     } catch {}
+    syncStudentShimejiUI();
+    if (isShimejiActive() && isDesktop()) {
+      if (!mounted) mount();
+    } else if (mounted) {
+      unmount();
+    }
   }
   window.hskReloadShimejiSettings = loadShimejiSettings;
 
@@ -461,7 +487,7 @@
   }
 
   function loop(ts) {
-    if (!mounted || !enabled) {
+    if (!mounted || !isShimejiActive()) {
       rafId = null;
       return;
     }
@@ -687,7 +713,7 @@
   };
 
   function mount() {
-    if (mounted || !isDesktop() || !enabled) return;
+    if (mounted || !isDesktop() || !isShimejiActive()) return;
     mounted = true;
     preloadSkin(skin);
     measureLayout();
@@ -826,11 +852,11 @@
   }
 
   window.hskSetShimejiEnabled = function (on) {
-    enabled = Boolean(on);
-    localStorage.setItem("hsk_shimeji_enabled", enabled ? "on" : "off");
+    userShimejiEnabled = Boolean(on);
+    localStorage.setItem("hsk_shimeji_enabled", userShimejiEnabled ? "on" : "off");
     const chk = document.getElementById("hsk-shimeji-toggle");
-    if (chk) chk.checked = enabled;
-    if (enabled && isDesktop()) {
+    if (chk) chk.checked = userShimejiEnabled;
+    if (isShimejiActive() && isDesktop()) {
       mount();
     } else {
       unmount();
@@ -838,7 +864,7 @@
   };
 
   window.addEventListener("resize", () => {
-    if (isDesktop() && enabled) {
+    if (isDesktop() && isShimejiActive()) {
       if (!mounted) mount();
       else {
         measureLayout();
@@ -850,7 +876,7 @@
   });
 
   Promise.all([loadQuotes(), loadShimejiSettings()]).then(() => {
-    if (isDesktop() && enabled) {
+    if (isDesktop() && isShimejiActive()) {
       setTimeout(mount, 700);
     }
   });

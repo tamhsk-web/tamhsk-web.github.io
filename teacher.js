@@ -1495,7 +1495,7 @@
     const { data, error } = await sb
       .from("app_settings")
       .select("key, value")
-      .in("key", ["mascot_interval_sec", "shimeji_rest_min"]);
+      .in("key", ["mascot_interval_sec", "shimeji_rest_min", "mascot_enabled", "shimeji_enabled"]);
     if (!error && data) {
       data.forEach((row) => {
         if (row.key === "mascot_interval_sec") {
@@ -1504,9 +1504,51 @@
         } else if (row.key === "shimeji_rest_min") {
           const rInp = document.getElementById("shimeji-rest-min");
           if (rInp) rInp.value = row.value;
+        } else if (row.key === "mascot_enabled") {
+          const chk = document.getElementById("toggle-global-mascot");
+          if (chk) chk.checked = row.value !== "off";
+        } else if (row.key === "shimeji_enabled") {
+          const chk = document.getElementById("toggle-global-shimeji");
+          if (chk) chk.checked = row.value !== "off";
         }
       });
     }
+  }
+
+  const toggleGlobalMascot = document.getElementById("toggle-global-mascot");
+  if (toggleGlobalMascot) {
+    toggleGlobalMascot.addEventListener("change", async () => {
+      if (!currentUser) return;
+      const val = toggleGlobalMascot.checked ? "on" : "off";
+      const { error } = await sb
+        .from("app_settings")
+        .upsert({ key: "mascot_enabled", value: val, updated_at: new Date().toISOString() }, { onConflict: "key" });
+      if (error) {
+        toggleGlobalMascot.checked = !toggleGlobalMascot.checked;
+        showToast("Lỗi lưu cài đặt: " + error.message);
+        return;
+      }
+      showToast(val === "on" ? "Đã BẬT hoạt ảnh nhân vật chạy toàn trang!" : "Đã TẮT hoạt ảnh nhân vật chạy toàn trang.");
+      if (window.hskReloadPandaSettings) window.hskReloadPandaSettings();
+    });
+  }
+
+  const toggleGlobalShimeji = document.getElementById("toggle-global-shimeji");
+  if (toggleGlobalShimeji) {
+    toggleGlobalShimeji.addEventListener("change", async () => {
+      if (!currentUser) return;
+      const val = toggleGlobalShimeji.checked ? "on" : "off";
+      const { error } = await sb
+        .from("app_settings")
+        .upsert({ key: "shimeji_enabled", value: val, updated_at: new Date().toISOString() }, { onConflict: "key" });
+      if (error) {
+        toggleGlobalShimeji.checked = !toggleGlobalShimeji.checked;
+        showToast("Lỗi lưu cài đặt: " + error.message);
+        return;
+      }
+      showToast(val === "on" ? "Đã BẬT thú cưng Shimeji toàn trang!" : "Đã TẮT thú cưng Shimeji toàn trang.");
+      if (window.hskReloadShimejiSettings) window.hskReloadShimejiSettings();
+    });
   }
 
   document.querySelectorAll("[data-rest-preset]").forEach((btn) => {

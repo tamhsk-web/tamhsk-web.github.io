@@ -14,7 +14,16 @@
 
   let messages = [...FALLBACK_MSGS];
   let mascotIntervalSec = 22;
-  let mascotsEnabled = localStorage.getItem("hsk_mascots_enabled") !== "off";
+  let globalMascotEnabled = true;
+  let userMascotsEnabled = localStorage.getItem("hsk_mascots_enabled") !== "off";
+  const isMascotsActive = () => globalMascotEnabled && userMascotsEnabled;
+
+  function syncStudentMascotUI() {
+    const chk = document.getElementById("hsk-mascot-toggle");
+    if (!chk) return;
+    const row = chk.closest(".sidenav-setting-toggle");
+    if (row) row.classList.toggle("hidden", !globalMascotEnabled);
+  }
 
   async function loadPandaMessages() {
     try {
@@ -35,16 +44,23 @@
       if (!window.sb) return;
       const { data, error } = await window.sb
         .from("app_settings")
-        .select("value")
-        .eq("key", "mascot_interval_sec")
-        .maybeSingle();
-      if (!error && data && data.value !== undefined) {
-        const parsed = parseInt(data.value, 10);
-        if (Number.isFinite(parsed) && parsed >= 5 && parsed <= 300) {
-          mascotIntervalSec = parsed;
-        }
+        .select("key, value")
+        .in("key", ["mascot_interval_sec", "mascot_enabled"]);
+      if (!error && data) {
+        data.forEach((row) => {
+          if (row.key === "mascot_interval_sec") {
+            const parsed = parseInt(row.value, 10);
+            if (Number.isFinite(parsed) && parsed >= 5 && parsed <= 300) {
+              mascotIntervalSec = parsed;
+            }
+          } else if (row.key === "mascot_enabled") {
+            globalMascotEnabled = row.value !== "off";
+          }
+        });
       }
     } catch {}
+    syncStudentMascotUI();
+    applyMascotActiveState();
   }
 
   window.hskReloadPandaMessages = loadPandaMessages;
@@ -575,7 +591,7 @@
     } else {
       cancelAnimationFrame(rafId);
       rafId = null;
-      if (mascotsEnabled) {
+      if (isMascotsActive()) {
         const baseMs = mascotIntervalSec * 1000;
         const jitterMs = baseMs * (0.85 + Math.random() * 0.3);
         scheduleNextWave(jitterMs);
@@ -593,7 +609,7 @@
   }
 
   function startWave() {
-    if (!mascotsEnabled) return;
+    if (!isMascotsActive()) return;
     interactedThisWave = false;
     const isDuo = firstWave || Math.random() < 0.65;
     firstWave = false;
@@ -613,27 +629,33 @@
 
   function scheduleNextWave(delayMs) {
     clearTimeout(nextWaveTimer);
-    if (!mascotsEnabled) return;
+    if (!isMascotsActive()) return;
     nextWaveTimer = setTimeout(startWave, delayMs);
   }
 
-  window.hskSetMascotsEnabled = function (enabled) {
-    mascotsEnabled = Boolean(enabled);
-    if (!mascotsEnabled) {
+  function applyMascotActiveState() {
+    if (!isMascotsActive()) {
       clearTimeout(nextWaveTimer);
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = null;
       }
-      for (const p of slots) {
-        if (p.active) p.despawn();
+      if (typeof slots !== "undefined") {
+        for (const p of slots) {
+          if (p.active) p.despawn();
+        }
       }
-    } else {
-      scheduleNextWave(1200);
+    } else if (!rafId) {
+      scheduleNextWave(1500);
     }
+  }
+
+  window.hskSetMascotsEnabled = function (enabled) {
+    userMascotsEnabled = Boolean(enabled);
+    applyMascotActiveState();
   };
 
   Promise.all([loadPandaMessages(), loadPandaSettings()]).then(() => {
-    if (mascotsEnabled) scheduleNextWave(2500);
+    if (isMascotsActive()) scheduleNextWave(2500);
   });
 })();
