@@ -1490,6 +1490,20 @@
   });
 
   // ==================== PANDA BUBBLE MANAGER ====================
+  function setAnimStatus(text, tone = "muted") {
+    const el = document.getElementById("anim-settings-status");
+    if (!el) return;
+    el.textContent = text;
+    if (tone === "warn") el.style.color = "#b45309";
+    else if (tone === "ok") el.style.color = "#1f7a4c";
+    else if (tone === "err") el.style.color = "var(--primary)";
+    else el.style.color = "";
+  }
+
+  function markAnimDirty() {
+    setAnimStatus("⚠️ Có thay đổi chưa lưu — hãy bấm nút Lưu bên trái.", "warn");
+  }
+
   async function loadPandaIntervalAdmin() {
     if (!currentUser) return;
     const { data, error } = await sb
@@ -1512,100 +1526,77 @@
           if (chk) chk.checked = row.value !== "off";
         }
       });
+      setAnimStatus("Đã tải trạng thái hiện tại từ máy chủ.", "muted");
     }
   }
 
-  const toggleGlobalMascot = document.getElementById("toggle-global-mascot");
-  if (toggleGlobalMascot) {
-    toggleGlobalMascot.addEventListener("change", async () => {
-      if (!currentUser) return;
-      const val = toggleGlobalMascot.checked ? "on" : "off";
-      const { error } = await sb
-        .from("app_settings")
-        .upsert({ key: "mascot_enabled", value: val, updated_at: new Date().toISOString() }, { onConflict: "key" });
-      if (error) {
-        toggleGlobalMascot.checked = !toggleGlobalMascot.checked;
-        showToast("Lỗi lưu cài đặt: " + error.message);
-        return;
-      }
-      showToast(val === "on" ? "Đã BẬT hoạt ảnh nhân vật chạy toàn trang!" : "Đã TẮT hoạt ảnh nhân vật chạy toàn trang.");
-      if (window.hskReloadPandaSettings) window.hskReloadPandaSettings();
-    });
-  }
-
-  const toggleGlobalShimeji = document.getElementById("toggle-global-shimeji");
-  if (toggleGlobalShimeji) {
-    toggleGlobalShimeji.addEventListener("change", async () => {
-      if (!currentUser) return;
-      const val = toggleGlobalShimeji.checked ? "on" : "off";
-      const { error } = await sb
-        .from("app_settings")
-        .upsert({ key: "shimeji_enabled", value: val, updated_at: new Date().toISOString() }, { onConflict: "key" });
-      if (error) {
-        toggleGlobalShimeji.checked = !toggleGlobalShimeji.checked;
-        showToast("Lỗi lưu cài đặt: " + error.message);
-        return;
-      }
-      showToast(val === "on" ? "Đã BẬT thú cưng Shimeji toàn trang!" : "Đã TẮT thú cưng Shimeji toàn trang.");
-      if (window.hskReloadShimejiSettings) window.hskReloadShimejiSettings();
-    });
-  }
-
-  document.querySelectorAll("[data-rest-preset]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const inp = document.getElementById("shimeji-rest-min");
-      if (inp) inp.value = btn.dataset.restPreset;
-    });
+  ["toggle-global-mascot", "toggle-global-shimeji", "panda-interval-sec", "shimeji-rest-min"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("change", markAnimDirty);
   });
-
-  const btnSaveShimejiRest = document.getElementById("btn-save-shimeji-rest");
-  if (btnSaveShimejiRest) {
-    btnSaveShimejiRest.addEventListener("click", async () => {
-      if (!currentUser) return;
-      const inp = document.getElementById("shimeji-rest-min");
-      const mins = parseInt(inp.value, 10);
-      if (!Number.isFinite(mins) || mins < 0 || mins > 60) {
-        showToast("Vui lòng nhập thời gian nghỉ từ 0 đến 60 phút.");
-        return;
-      }
-      const { error } = await sb
-        .from("app_settings")
-        .upsert({ key: "shimeji_rest_min", value: String(mins), updated_at: new Date().toISOString() }, { onConflict: "key" });
-      if (error) {
-        showToast("Lỗi lưu thời gian nghỉ Shimeji: " + error.message);
-        return;
-      }
-      showToast(mins === 0 ? "Đã tắt chế độ nghỉ góc của Shimeji." : `Đã lưu thời gian nghỉ ở góc của Shimeji: ${mins} phút!`);
-      if (window.hskReloadShimejiSettings) window.hskReloadShimejiSettings();
-    });
-  }
 
   document.querySelectorAll("[data-interval-preset]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const inp = document.getElementById("panda-interval-sec");
       if (inp) inp.value = btn.dataset.intervalPreset;
+      markAnimDirty();
     });
   });
 
-  const btnSaveInterval = document.getElementById("btn-save-panda-interval");
-  if (btnSaveInterval) {
-    btnSaveInterval.addEventListener("click", async () => {
+  document.querySelectorAll("[data-rest-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const inp = document.getElementById("shimeji-rest-min");
+      if (inp) inp.value = btn.dataset.restPreset;
+      markAnimDirty();
+    });
+  });
+
+  const btnSaveAnimSettings = document.getElementById("btn-save-anim-settings");
+  if (btnSaveAnimSettings) {
+    btnSaveAnimSettings.addEventListener("click", async () => {
       if (!currentUser) return;
-      const inp = document.getElementById("panda-interval-sec");
-      const sec = parseInt(inp.value, 10);
+      const mascotOn = Boolean(document.getElementById("toggle-global-mascot")?.checked);
+      const shimejiOn = Boolean(document.getElementById("toggle-global-shimeji")?.checked);
+      const sec = parseInt(document.getElementById("panda-interval-sec")?.value, 10);
+      const mins = parseInt(document.getElementById("shimeji-rest-min")?.value, 10);
+
       if (!Number.isFinite(sec) || sec < 5 || sec > 300) {
-        showToast("Vui lòng nhập thời gian từ 5 đến 300 giây.");
-        return;
+        setAnimStatus("Thời gian nghỉ nhân vật chạy phải từ 5 đến 300 giây.", "err");
+        return showToast("Vui lòng nhập thời gian từ 5 đến 300 giây.");
       }
-      const { error } = await sb
-        .from("app_settings")
-        .upsert({ key: "mascot_interval_sec", value: String(sec), updated_at: new Date().toISOString() }, { onConflict: "key" });
+      if (!Number.isFinite(mins) || mins < 0 || mins > 60) {
+        setAnimStatus("Thời gian Shimeji nghỉ phải từ 0 đến 60 phút.", "err");
+        return showToast("Vui lòng nhập thời gian nghỉ từ 0 đến 60 phút.");
+      }
+
+      btnSaveAnimSettings.disabled = true;
+      btnSaveAnimSettings.textContent = "Đang lưu...";
+      setAnimStatus("Đang ghi cài đặt lên máy chủ...", "muted");
+
+      const nowIso = new Date().toISOString();
+      const payload = [
+        { key: "mascot_enabled", value: mascotOn ? "on" : "off", updated_at: nowIso },
+        { key: "shimeji_enabled", value: shimejiOn ? "on" : "off", updated_at: nowIso },
+        { key: "mascot_interval_sec", value: String(sec), updated_at: nowIso },
+        { key: "shimeji_rest_min", value: String(mins), updated_at: nowIso }
+      ];
+
+      const { error } = await sb.from("app_settings").upsert(payload, { onConflict: "key" });
+
+      btnSaveAnimSettings.disabled = false;
+      btnSaveAnimSettings.textContent = "💾 Lưu tất cả cài đặt hoạt ảnh";
+
       if (error) {
-        showToast("Lỗi lưu thời gian: " + error.message);
+        setAnimStatus("Lỗi lưu: " + error.message, "err");
+        showToast("Lỗi lưu cài đặt hoạt ảnh: " + error.message);
         return;
       }
-      showToast(`Đã lưu thời gian nghỉ giữa các lượt hoạt ảnh: ${sec} giây!`);
+
+      const timeStr = new Date().toLocaleTimeString("vi-VN");
+      setAnimStatus(`✓ Đã lưu thành công lên máy chủ lúc ${timeStr}`, "ok");
+      showToast("Đã lưu tất cả cài đặt hoạt ảnh toàn trang!");
       if (window.hskReloadPandaSettings) window.hskReloadPandaSettings();
+      if (window.hskReloadShimejiSettings) window.hskReloadShimejiSettings();
     });
   }
 

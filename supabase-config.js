@@ -297,14 +297,14 @@ window.hskTrackVisit = function (pageName) {
   if (!document.getElementById("hsk-panda-script")) {
     const s = document.createElement("script");
     s.id = "hsk-panda-script";
-    s.src = "panda.js";
+    s.src = "panda.js?v=20261224";
     s.defer = true;
     document.body.appendChild(s);
   }
   if (!document.getElementById("hsk-shimeji-script")) {
     const sh = document.createElement("script");
     sh.id = "hsk-shimeji-script";
-    sh.src = "shimeji.js";
+    sh.src = "shimeji.js?v=20261224";
     sh.defer = true;
     document.body.appendChild(sh);
   }
