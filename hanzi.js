@@ -49,7 +49,7 @@
             meaning_vi: "Chữ này chưa có trong kho mô tả, nhưng bạn vẫn có thể xem thứ tự nét & tập viết trực tiếp!",
             radical: "—",
             stroke_count: "?",
-            structure: "Giáo viên có thể bổ sung phân tích chữ này trong mục Chữ Hán ở trang Giáo viên.",
+            structure: "Bạn có thể liên hệ giáo viên để bổ sung phân tích.",
             words: "",
             level: "HSK 1"
           },
@@ -226,7 +226,7 @@
           meaning_vi: "Chữ này chưa có trong kho mô tả, nhưng bạn vẫn có thể xem thứ tự nét & tập viết trực tiếp!",
           radical: "—",
           stroke_count: "?",
-          structure: "Giáo viên có thể bổ sung phân tích chữ này trong mục Chữ Hán ở trang Giáo viên.",
+          structure: "Bạn có thể liên hệ giáo viên để bổ sung phân tích.",
           words: "",
           level: "HSK 1"
         },

@@ -1492,16 +1492,50 @@
   // ==================== PANDA BUBBLE MANAGER ====================
   async function loadPandaIntervalAdmin() {
     if (!currentUser) return;
-    const inp = document.getElementById("panda-interval-sec");
-    if (!inp) return;
     const { data, error } = await sb
       .from("app_settings")
-      .select("value")
-      .eq("key", "mascot_interval_sec")
-      .maybeSingle();
-    if (!error && data && data.value) {
-      inp.value = data.value;
+      .select("key, value")
+      .in("key", ["mascot_interval_sec", "shimeji_rest_min"]);
+    if (!error && data) {
+      data.forEach((row) => {
+        if (row.key === "mascot_interval_sec") {
+          const inp = document.getElementById("panda-interval-sec");
+          if (inp) inp.value = row.value;
+        } else if (row.key === "shimeji_rest_min") {
+          const rInp = document.getElementById("shimeji-rest-min");
+          if (rInp) rInp.value = row.value;
+        }
+      });
     }
+  }
+
+  document.querySelectorAll("[data-rest-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const inp = document.getElementById("shimeji-rest-min");
+      if (inp) inp.value = btn.dataset.restPreset;
+    });
+  });
+
+  const btnSaveShimejiRest = document.getElementById("btn-save-shimeji-rest");
+  if (btnSaveShimejiRest) {
+    btnSaveShimejiRest.addEventListener("click", async () => {
+      if (!currentUser) return;
+      const inp = document.getElementById("shimeji-rest-min");
+      const mins = parseInt(inp.value, 10);
+      if (!Number.isFinite(mins) || mins < 0 || mins > 60) {
+        showToast("Vui lòng nhập thời gian nghỉ từ 0 đến 60 phút.");
+        return;
+      }
+      const { error } = await sb
+        .from("app_settings")
+        .upsert({ key: "shimeji_rest_min", value: String(mins), updated_at: new Date().toISOString() }, { onConflict: "key" });
+      if (error) {
+        showToast("Lỗi lưu thời gian nghỉ Shimeji: " + error.message);
+        return;
+      }
+      showToast(mins === 0 ? "Đã tắt chế độ nghỉ góc của Shimeji." : `Đã lưu thời gian nghỉ ở góc của Shimeji: ${mins} phút!`);
+      if (window.hskReloadShimejiSettings) window.hskReloadShimejiSettings();
+    });
   }
 
   document.querySelectorAll("[data-interval-preset]").forEach((btn) => {

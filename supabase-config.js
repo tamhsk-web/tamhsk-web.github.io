@@ -108,6 +108,8 @@ function mountStudentQuickSettings(nav) {
 
   const savedRate = localStorage.getItem("hsk_tts_rate") || "0.85";
   const mascotsOn = localStorage.getItem("hsk_mascots_enabled") !== "off";
+  const shimejiOn = localStorage.getItem("hsk_shimeji_enabled") !== "off";
+  const shimejiSkin = localStorage.getItem("hsk_shimeji_skin") === "kuro" ? "kuro" : "white";
 
   const box = document.createElement("div");
   box.id = "hsk-student-settings";
@@ -140,6 +142,19 @@ function mountStudentQuickSettings(nav) {
           <input type="checkbox" id="hsk-mascot-toggle" ${mascotsOn ? "checked" : ""} />
           <span class="hsk-switch-slider"></span>
         </label>
+      </div>
+      <div class="sidenav-setting-toggle shimeji-desktop-only">
+        <span>🐈‍⬛ Thú cưng Shimeji</span>
+        <label class="hsk-switch" title="Bật hoặc tắt thú cưng Shimeji trên máy tính">
+          <input type="checkbox" id="hsk-shimeji-toggle" ${shimejiOn ? "checked" : ""} />
+          <span class="hsk-switch-slider"></span>
+        </label>
+      </div>
+      <div class="sidenav-setting-row shimeji-desktop-only" style="flex-direction:column;">
+        <select id="hsk-shimeji-skin-select" class="input input-xs" title="Chọn nhân vật thú cưng">
+          <option value="white">⚪ Shimeji (Trắng)</option>
+          <option value="kuro">⚫ KuroShimeji (Đen)</option>
+        </select>
       </div>
     </div>
   `;
@@ -209,6 +224,31 @@ function mountStudentQuickSettings(nav) {
     }
     window.hskShowToast(enabled ? "Đã bật hoạt ảnh nhân vật." : "Đã tắt hoạt ảnh nhân vật.");
   });
+
+  const shimejiToggle = box.querySelector("#hsk-shimeji-toggle");
+  if (shimejiToggle) {
+    shimejiToggle.addEventListener("change", () => {
+      const enabled = shimejiToggle.checked;
+      if (window.hskSetShimejiEnabled) {
+        window.hskSetShimejiEnabled(enabled);
+      } else {
+        localStorage.setItem("hsk_shimeji_enabled", enabled ? "on" : "off");
+      }
+      window.hskShowToast(enabled ? "Đã bật thú cưng Shimeji." : "Đã tắt thú cưng Shimeji.");
+    });
+  }
+
+  const shimejiSkinSel = box.querySelector("#hsk-shimeji-skin-select");
+  if (shimejiSkinSel) {
+    shimejiSkinSel.value = shimejiSkin;
+    shimejiSkinSel.addEventListener("change", () => {
+      if (window.hskSetShimejiSkin) {
+        window.hskSetShimejiSkin(shimejiSkinSel.value);
+      } else {
+        localStorage.setItem("hsk_shimeji_skin", shimejiSkinSel.value);
+      }
+    });
+  }
 }
 
 // Khởi tạo ngăn kéo trượt ☰ trên di động cho mọi trang
@@ -252,14 +292,22 @@ window.hskTrackVisit = function (pageName) {
   } catch {}
 };
 
-// Tự động nạp linh vật Gấu trúc trên tất cả các trang
+// Tự động nạp linh vật Gấu trúc & Thú cưng Shimeji (bản máy tính) trên tất cả các trang
 (function loadPandaMascot() {
-  if (document.getElementById("hsk-panda-script")) return;
-  const s = document.createElement("script");
-  s.id = "hsk-panda-script";
-  s.src = "panda.js";
-  s.defer = true;
-  document.body.appendChild(s);
+  if (!document.getElementById("hsk-panda-script")) {
+    const s = document.createElement("script");
+    s.id = "hsk-panda-script";
+    s.src = "panda.js";
+    s.defer = true;
+    document.body.appendChild(s);
+  }
+  if (!document.getElementById("hsk-shimeji-script")) {
+    const sh = document.createElement("script");
+    sh.id = "hsk-shimeji-script";
+    sh.src = "shimeji.js";
+    sh.defer = true;
+    document.body.appendChild(sh);
+  }
 })();
 
 

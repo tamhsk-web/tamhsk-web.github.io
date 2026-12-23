@@ -629,6 +629,17 @@
           <button type="button" class="btn btn-secondary btn-sm" data-interval-preset="45">45s</button>
           <button type="button" class="btn btn-secondary btn-sm" data-interval-preset="90">90s</button>
         </div>
+
+        <div class="actions-row" style="align-items:center; flex-wrap:wrap; gap:10px; margin-top:12px; padding-top:12px; border-top:1px dashed var(--border);">
+          <label for="shimeji-rest-min" style="font-weight:600; font-size:14px;">Thời gian Shimeji nghỉ ở góc sau 1 vòng (phút):</label>
+          <input type="number" id="shimeji-rest-min" class="input input-sm" min="0" max="60" step="1" value="5" style="width:95px;" />
+          <button class="btn btn-primary btn-sm" id="btn-save-shimeji-rest">Lưu thời gian nghỉ</button>
+          <span class="muted" style="font-size:13px;">Chọn nhanh:</span>
+          <button type="button" class="btn btn-secondary btn-sm" data-rest-preset="0">Không nghỉ</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-rest-preset="1">1 phút</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-rest-preset="5">5 phút</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-rest-preset="10">10 phút</button>
+        </div>
       </div>
 
       <div class="card">
