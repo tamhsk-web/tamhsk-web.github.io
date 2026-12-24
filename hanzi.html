@@ -146,10 +146,14 @@
           <option value="all">Mọi bộ thủ</option>
         </select>
 
-        <input type="text" id="hanzi-search" class="input input-sm" placeholder="Tìm chữ Hán, Pinyin, Hán Việt, nghĩa..." />
+        <input type="search" id="hanzi-search" name="hsk_hanzi_q" autocomplete="off" spellcheck="false" class="input input-sm" placeholder="Tìm chữ Hán, Pinyin, Hán Việt, nghĩa không dấu..." />
       </div>
 
       <div id="hanzi-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap:10px;"></div>
+
+      <div id="hanzi-load-more-wrap" class="hidden" style="text-align:center; margin-top:16px;">
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-hanzi-load-more">Xem thêm 60 chữ</button>
+      </div>
     </section>
   </main>
   </div>
@@ -157,6 +161,6 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script src="supabase-config.js?v=20261224"></script>
-  <script src="hanzi.js"></script>
+  <script src="hanzi.js?v=20261224"></script>
 </body>
 </html>

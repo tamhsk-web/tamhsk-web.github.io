@@ -3,34 +3,94 @@
   const escapeHTML = window.hskEscapeHTML;
   const showToast = window.hskShowToast;
 
+  const PAGE_SIZE = 60;
   let allHanzi = [];
   let filtered = [];
+  let visibleCount = PAGE_SIZE;
   let activeItem = null;
   let writer = null;
   let showOutline = true;
 
-  async function loadHanzi() {
-    const { data, error } = await sb
-      .from("hsk3_hanzi")
-      .select("id, char, pinyin, han_viet, meaning_vi, radical, stroke_count, structure, words, level")
-      .order("level", { ascending: true })
-      .order("stroke_count", { ascending: true })
-      .limit(1000);
+  function stripAccents(str = "") {
+    return String(str)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .toLowerCase();
+  }
 
-    if (error) {
-      showToast("Lỗi tải dữ liệu Chữ Hán: " + error.message);
-      return;
+  function getRadicalKey(rad = "") {
+    const s = String(rad || "").trim();
+    if (!s) return "";
+    // First non-ASCII CJK/radical character, fallback to first char
+    const m = s.match(/[\u2E80-\u2EFF\u2F00-\u2FDF\u3400-\u9FFF]/);
+    return m ? m[0] : s[0];
+  }
+
+  async function loadHanzi() {
+    document.getElementById("hanzi-filter-summary").textContent = "Đang tải kho Chữ Hán...";
+    const collected = [];
+    const CHUNK = 1000;
+    for (let offset = 0; offset < 5000; offset += CHUNK) {
+      const { data, error } = await sb
+        .from("hsk3_hanzi")
+        .select("id, char, pinyin, han_viet, meaning_vi, radical, stroke_count, structure, words, level")
+        .order("level", { ascending: true })
+        .order("stroke_count", { ascending: true })
+        .order("char", { ascending: true })
+        .range(offset, offset + CHUNK - 1);
+
+      if (error) {
+        showToast("Lỗi tải dữ liệu Chữ Hán: " + error.message);
+        break;
+      }
+      if (!data || data.length === 0) break;
+      collected.push(...data);
+      if (data.length < CHUNK) break;
     }
 
-    allHanzi = data || [];
-    document.getElementById("hanzi-total-count").textContent = allHanzi.length;
+    allHanzi = collected.map((h) => ({
+      ...h,
+      _radKey: getRadicalKey(h.radical),
+      _searchPlain: stripAccents(`${h.char} ${h.pinyin} ${h.han_viet} ${h.meaning_vi} ${h.radical} ${h.structure} ${h.words || ""}`)
+    }));
+    document.getElementById("hanzi-total-count").textContent = allHanzi.length.toLocaleString("vi-VN");
 
-    // Populate unique radicals
-    const radicals = [...new Set(allHanzi.map((h) => h.radical).filter(Boolean))].sort();
+    // Gom nhóm bộ thủ theo ký tự gốc (tránh tách lẻ các biến thể tên tiếng Việt)
+    const radGroups = new Map();
+    for (const h of allHanzi) {
+      if (!h._radKey) continue;
+      if (!radGroups.has(h._radKey)) {
+        radGroups.set(h._radKey, { key: h._radKey, labelCounts: new Map(), total: 0 });
+      }
+      const g = radGroups.get(h._radKey);
+      g.total += 1;
+      const lbl = (h.radical || h._radKey).trim();
+      g.labelCounts.set(lbl, (g.labelCounts.get(lbl) || 0) + 1);
+    }
+
+    const sortedRads = [...radGroups.values()]
+      .map((g) => {
+        // Pick most frequent label for this radical key
+        let bestLabel = g.key;
+        let bestCnt = -1;
+        for (const [lbl, cnt] of g.labelCounts.entries()) {
+          if (cnt > bestCnt) {
+            bestCnt = cnt;
+            bestLabel = lbl;
+          }
+        }
+        return { key: g.key, label: bestLabel, total: g.total };
+      })
+      .sort((a, b) => b.total - a.total);
+
     const radSel = document.getElementById("hanzi-radical");
     radSel.innerHTML =
-      `<option value="all">Mọi bộ thủ (${radicals.length})</option>` +
-      radicals.map((r) => `<option value="${escapeHTML(r)}">${escapeHTML(r)}</option>`).join("");
+      `<option value="all">Mọi bộ thủ (${sortedRads.length} bộ)</option>` +
+      sortedRads
+        .map((r) => `<option value="${escapeHTML(r.key)}">${escapeHTML(r.label)} (${r.total})</option>`)
+        .join("");
 
     applyFilter();
     const urlChar = new URLSearchParams(window.location.search).get("char");
@@ -63,31 +123,37 @@
 
   function applyFilter() {
     const lvl = document.getElementById("hanzi-level").value;
-    const rad = document.getElementById("hanzi-radical").value;
-    const q = document.getElementById("hanzi-search").value.trim().toLowerCase();
+    const radKey = document.getElementById("hanzi-radical").value;
+    const q = stripAccents(document.getElementById("hanzi-search").value.trim());
 
     filtered = allHanzi.filter((h) => {
       if (lvl !== "all" && h.level !== lvl) return false;
-      if (rad !== "all" && h.radical !== rad) return false;
-      if (q) {
-        const hay = `${h.char} ${h.pinyin} ${h.han_viet} ${h.meaning_vi} ${h.radical} ${h.structure} ${h.words || ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
+      if (radKey !== "all" && h._radKey !== radKey) return false;
+      if (q && !h._searchPlain.includes(q)) return false;
       return true;
     });
 
-    document.getElementById("hanzi-filter-summary").textContent = `Hiển thị ${filtered.length} chữ`;
+    visibleCount = PAGE_SIZE;
     renderGrid();
   }
 
   function renderGrid() {
     const grid = document.getElementById("hanzi-grid");
+    const moreWrap = document.getElementById("hanzi-load-more-wrap");
+    const moreBtn = document.getElementById("btn-hanzi-load-more");
+
     if (filtered.length === 0) {
+      document.getElementById("hanzi-filter-summary").textContent = "Không tìm thấy chữ nào";
       grid.innerHTML = `<p class="muted" style="grid-column:1/-1;">Không có chữ Hán nào khớp bộ lọc.</p>`;
+      if (moreWrap) moreWrap.classList.add("hidden");
       return;
     }
 
-    grid.innerHTML = filtered
+    const slice = filtered.slice(0, visibleCount);
+    document.getElementById("hanzi-filter-summary").textContent =
+      `Hiển thị ${slice.length.toLocaleString("vi-VN")} / ${filtered.length.toLocaleString("vi-VN")} chữ`;
+
+    grid.innerHTML = slice
       .map((h) => {
         const isActive = activeItem && activeItem.char === h.char;
         return `
@@ -105,6 +171,24 @@
         const found = allHanzi.find((x) => x.char === btn.dataset.char);
         if (found) selectHanzi(found, true);
       });
+    });
+
+    if (moreWrap && moreBtn) {
+      const remaining = filtered.length - slice.length;
+      if (remaining > 0) {
+        moreWrap.classList.remove("hidden");
+        moreBtn.textContent = `Xem thêm ${Math.min(PAGE_SIZE, remaining)} chữ (còn ${remaining.toLocaleString("vi-VN")} chữ)`;
+      } else {
+        moreWrap.classList.add("hidden");
+      }
+    }
+  }
+
+  const btnLoadMore = document.getElementById("btn-hanzi-load-more");
+  if (btnLoadMore) {
+    btnLoadMore.addEventListener("click", () => {
+      visibleCount += PAGE_SIZE;
+      renderGrid();
     });
   }
 
