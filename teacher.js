@@ -971,44 +971,17 @@
 
   // ==================== ANALYTICS ====================
   let cachedVisits = [];
+  let onlineSessionsMap = new Map();
+  let onlineRealtimeChannel = null;
+  let onlineTickTimer = null;
   let analyticsRefreshTimer = null;
 
-  function startAnalyticsAutoRefresh() {
-    stopAnalyticsAutoRefresh();
-    analyticsRefreshTimer = setInterval(() => {
-      if (!document.hidden && currentUser && document.getElementById("view-analytics")?.classList.contains("active")) {
-        loadOnlineSessions();
-      }
-    }, 20000);
-  }
+  function renderOnlineSessionsTable() {
+    const cutoffMs = Date.now() - 2 * 60 * 1000;
+    const rows = [...onlineSessionsMap.values()]
+      .filter((r) => new Date(r.last_seen_at).getTime() >= cutoffMs)
+      .sort((a, b) => new Date(b.last_seen_at).getTime() - new Date(a.last_seen_at).getTime());
 
-  function stopAnalyticsAutoRefresh() {
-    if (analyticsRefreshTimer) {
-      clearInterval(analyticsRefreshTimer);
-      analyticsRefreshTimer = null;
-    }
-  }
-
-  function formatAgo(iso) {
-    const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
-    if (diffSec < 15) return "Vừa xong";
-    if (diffSec < 60) return `${diffSec} giây trước`;
-    const mins = Math.floor(diffSec / 60);
-    return `${mins} phút trước`;
-  }
-
-  async function loadOnlineSessions() {
-    if (!currentUser) return;
-    const cutoffIso = new Date(Date.now() - 2 * 60 * 1000).toISOString();
-    const { data, error } = await sb
-      .from("active_sessions")
-      .select("device_id, user_name, user_email, user_role, page, ip_address, device_type, os_name, browser_name, last_seen_at")
-      .gte("last_seen_at", cutoffIso)
-      .order("last_seen_at", { ascending: false })
-      .limit(200);
-
-    if (error) return;
-    const rows = data || [];
     const statEl = document.getElementById("stat-online");
     const cntEl = document.getElementById("online-list-count");
     if (statEl) statEl.textContent = rows.length;
@@ -1017,7 +990,7 @@
     const tbody = document.getElementById("online-sessions-tbody");
     if (!tbody) return;
     if (rows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" class="muted" style="text-align:center; padding:16px;">Hiện chưa có thiết bị nào khác đang online trong 2 phút qua.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7" class="muted" style="text-align:center; padding:16px;">Hiện chưa có thiết bị nào đang online.</td></tr>`;
       return;
     }
 
@@ -1041,6 +1014,90 @@
         `;
       })
       .join("");
+  }
+
+  function startAnalyticsAutoRefresh() {
+    stopAnalyticsAutoRefresh();
+
+    // 1. Kênh WebSocket Realtime: cập nhật tức thì (<1s) khi có người vào/đổi trang/thoát
+    const statusBadge = document.getElementById("online-rt-status");
+    onlineRealtimeChannel = sb
+      .channel("online-sessions-live")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "active_sessions" },
+        (payload) => {
+          if (payload.eventType === "DELETE") {
+            const oldId = payload.old?.device_id;
+            if (oldId) onlineSessionsMap.delete(oldId);
+          } else if (payload.new && payload.new.device_id) {
+            onlineSessionsMap.set(payload.new.device_id, payload.new);
+          }
+          renderOnlineSessionsTable();
+        }
+      )
+      .subscribe((status) => {
+        if (!statusBadge) return;
+        if (status === "SUBSCRIBED") {
+          statusBadge.textContent = "● Trực tiếp (Realtime)";
+          statusBadge.className = "badge badge-green";
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          statusBadge.textContent = "● Đang đồng bộ...";
+          statusBadge.className = "badge badge-amber";
+        }
+      });
+
+    // 2. Đồng hồ nhẹ mỗi 1 giây cập nhật nhãn "X giây trước" và tự ẩn phiên quá 2 phút (không tốn request)
+    onlineTickTimer = setInterval(() => {
+      if (!document.hidden && currentUser && document.getElementById("view-analytics")?.classList.contains("active")) {
+        renderOnlineSessionsTable();
+      }
+    }, 1000);
+
+    // 3. Dự phòng đồng bộ lại danh sách mỗi 30 giây nếu mạng chập chờn
+    analyticsRefreshTimer = setInterval(() => {
+      if (!document.hidden && currentUser && document.getElementById("view-analytics")?.classList.contains("active")) {
+        loadOnlineSessions();
+      }
+    }, 30000);
+  }
+
+  function stopAnalyticsAutoRefresh() {
+    if (onlineRealtimeChannel) {
+      sb.removeChannel(onlineRealtimeChannel);
+      onlineRealtimeChannel = null;
+    }
+    if (onlineTickTimer) {
+      clearInterval(onlineTickTimer);
+      onlineTickTimer = null;
+    }
+    if (analyticsRefreshTimer) {
+      clearInterval(analyticsRefreshTimer);
+      analyticsRefreshTimer = null;
+    }
+  }
+
+  function formatAgo(iso) {
+    const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+    if (diffSec < 10) return "Vừa xong";
+    if (diffSec < 60) return `${diffSec} giây trước`;
+    const mins = Math.floor(diffSec / 60);
+    return `${mins} phút trước`;
+  }
+
+  async function loadOnlineSessions() {
+    if (!currentUser) return;
+    const cutoffIso = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+    const { data, error } = await sb
+      .from("active_sessions")
+      .select("device_id, user_name, user_email, user_role, page, ip_address, device_type, os_name, browser_name, last_seen_at")
+      .gte("last_seen_at", cutoffIso)
+      .order("last_seen_at", { ascending: false })
+      .limit(200);
+
+    if (error) return;
+    onlineSessionsMap = new Map((data || []).map((r) => [r.device_id, r]));
+    renderOnlineSessionsTable();
   }
 
   async function loadAnalytics() {

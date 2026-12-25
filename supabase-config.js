@@ -319,9 +319,9 @@ window.hskTrackVisit = function (pageName) {
     if (!alreadyLogged) sessionStorage.setItem(visitKey, "1");
     sendPing(alreadyLogged);
 
-    // Heartbeat mỗi 60 giây khi tab đang mở để cập nhật trạng thái Đang online
+    // Heartbeat mỗi 45 giây khi tab đang mở để cập nhật trạng thái Đang online
     if (window._hskHeartbeatTimer) clearInterval(window._hskHeartbeatTimer);
-    window._hskHeartbeatTimer = setInterval(() => sendPing(true), 60000);
+    window._hskHeartbeatTimer = setInterval(() => sendPing(true), 45000);
 
     if (!window._hskHeartbeatBound) {
       window._hskHeartbeatBound = true;
@@ -329,6 +329,15 @@ window.hskTrackVisit = function (pageName) {
         if (!document.hidden) sendPing(true);
       });
       window.addEventListener("hsk-student-auth-changed", () => sendPing(true));
+      // Gửi tín hiệu thoát ngay khi đóng tab để trang Giáo viên cập nhật tức thì
+      window.addEventListener("pagehide", () => {
+        try {
+          const blob = new Blob([JSON.stringify({ device_id: deviceId, leave: true })], { type: "text/plain" });
+          if (navigator.sendBeacon) {
+            navigator.sendBeacon(`${window.SUPABASE_URL}/functions/v1/log-visit`, blob);
+          }
+        } catch {}
+      });
     }
   } catch {}
 };
