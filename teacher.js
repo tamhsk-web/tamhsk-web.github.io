@@ -384,11 +384,41 @@
     }
   });
 
+  // Đọc file Excel (.xlsx/.xls) hoặc CSV luôn chuẩn UTF-8 (không bao giờ lỗi font khi CSV thiếu BOM)
+  async function readSpreadsheetWorkbook(file) {
+    const buf = await file.arrayBuffer();
+    const isCsv = /\.csv$|\.txt$/i.test(file.name || "");
+    if (isCsv) {
+      let text = new TextDecoder("utf-8").decode(buf);
+      text = text.replace(/^\uFEFF/, "");
+      return window.XLSX.read(text, { type: "string", raw: true });
+    }
+    return window.XLSX.read(buf, { type: "array" });
+  }
+
+  function hasBrokenEncoding(rows) {
+    if (!rows || rows.length === 0) return false;
+    let bad = 0;
+    for (const r of rows) {
+      const joined = Object.values(r).join(" ");
+      if (/\uFFFD/.test(joined) || /\?\?/.test(joined)) bad++;
+    }
+    return bad >= Math.max(2, Math.ceil(rows.length * 0.2));
+  }
+
   // Bulk Import Excel / CSV
   document.getElementById("btn-download-template").addEventListener("click", () => {
     const header = ["level", "lesson", "skill", "passage", "prompt", "zh", "pinyin", "opt_a", "opt_b", "opt_c", "opt_d", "answer", "explain"];
     const sample1 = [1, "Bài 01", "vocab", "", "Chọn nghĩa đúng của từ:", "朋友", "péngyou", "Bạn bè", "Giáo viên", "Học sinh", "Bác sĩ", "A", "朋友 (péngyou) nghĩa là bạn bè."];
     const sample2 = [2, "Bài 05", "fill", "", "Chọn từ điền vào chỗ trống:", "我___去过北京。", "Wǒ ___ qùguo Běijīng.", "不", "没", "很", "也", "B", "Phủ định của V+过 dùng 没."];
+    if (typeof window.XLSX !== "undefined") {
+      const wb = window.XLSX.utils.book_new();
+      const ws = window.XLSX.utils.aoa_to_sheet([header, sample1, sample2]);
+      window.XLSX.utils.book_append_sheet(wb, ws, "CauHoi");
+      window.XLSX.writeFile(wb, "mau-nhap-cau-hoi-hsk.xlsx");
+      showToast("Đã tải file mẫu Excel (.xlsx — lưu bằng Excel không bao giờ lỗi font).");
+      return;
+    }
     const rows = [header, sample1, sample2]
       .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
       .join("\n");
@@ -397,7 +427,7 @@
     a.href = URL.createObjectURL(blob);
     a.download = "mau-nhap-cau-hoi-hsk.csv";
     a.click();
-    showToast("Đã tải file mẫu CSV (mở được bằng Excel).");
+    showToast("Đã tải file mẫu CSV UTF-8.");
   });
 
   document.getElementById("input-import-excel").addEventListener("change", async (e) => {
@@ -411,24 +441,33 @@
     }
 
     try {
-      const buf = await file.arrayBuffer();
-      const wb = window.XLSX.read(buf, { type: "array" });
+      const wb = await readSpreadsheetWorkbook(file);
       const firstSheet = wb.Sheets[wb.SheetNames[0]];
       let rawRows = window.XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
 
-      // Hỗ trợ tự động file Excel bị gộp toàn bộ dòng CSV vào 1 cột A duy nhất
+      // Hỗ trợ tự động file Excel/CSV bị gộp toàn bộ dòng CSV vào 1 cột A duy nhất
       if (rawRows.length > 0) {
         const keys = Object.keys(rawRows[0]);
         if (keys.length === 1 && keys[0].includes(",")) {
           const aoa = window.XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: "" });
           const csvText = aoa.map((row) => String(row[0] ?? "")).filter(Boolean).join("\n");
-          const reWb = window.XLSX.read(csvText, { type: "string" });
+          const reWb = window.XLSX.read(csvText, { type: "string", raw: true });
           rawRows = window.XLSX.utils.sheet_to_json(reWb.Sheets[reWb.SheetNames[0]], { defval: "" });
         }
       }
 
       if (!rawRows || rawRows.length === 0) {
         showToast("File không có dữ liệu câu hỏi.");
+        return;
+      }
+
+      if (hasBrokenEncoding(rawRows)) {
+        alert(
+          "Phát hiện file này đã bị lỗi font (chữ Hán / tiếng Việt bị biến thành dấu '??' do lưu CSV thường bằng Excel).\n\n" +
+          "Cách khắc phục:\n" +
+          "1. Không lưu bằng 'CSV (Comma delimited)' trong Excel.\n" +
+          "2. Hãy lưu dưới dạng Excel Workbook (.xlsx) hoặc 'CSV UTF-8 (Comma delimited)' rồi tải lên lại!"
+        );
         return;
       }
 
@@ -1159,8 +1198,7 @@
     if (!file || !currentUser || typeof window.XLSX === "undefined") return;
 
     try {
-      const buf = await file.arrayBuffer();
-      const wb = window.XLSX.read(buf, { type: "array" });
+      const wb = await readSpreadsheetWorkbook(file);
       const VALID_LEVELS = new Set(["HSK 1", "HSK 2", "HSK 3", "HSK 4", "HSK 5", "HSK 6", "HSK 7-9"]);
       const toUpsert = [];
 
@@ -1292,8 +1330,7 @@
     if (!file || !currentUser || typeof window.XLSX === "undefined") return;
 
     try {
-      const buf = await file.arrayBuffer();
-      const wb = window.XLSX.read(buf, { type: "array" });
+      const wb = await readSpreadsheetWorkbook(file);
       const rawRows = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
       const VALID_LEVELS = new Set(["HSK 1", "HSK 2", "HSK 3", "HSK 4", "HSK 5", "HSK 6", "HSK 7-9"]);
       const toInsert = [];
@@ -1430,8 +1467,7 @@
     if (!file || !currentUser || typeof window.XLSX === "undefined") return;
 
     try {
-      const buf = await file.arrayBuffer();
-      const wb = window.XLSX.read(buf, { type: "array" });
+      const wb = await readSpreadsheetWorkbook(file);
       const rawRows = window.XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
       const VALID_LEVELS = new Set(["HSK 1", "HSK 2", "HSK 3", "HSK 4", "HSK 5", "HSK 6", "HSK 7-9"]);
       const toUpsert = [];
