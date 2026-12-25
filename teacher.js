@@ -759,7 +759,7 @@
     if (!currentUser) return;
     const { data, error } = await sb
       .from("exams")
-      .select("id, slug, title, time_limit_min, is_active, created_at, submissions(count)")
+      .select("id, slug, title, time_limit_min, is_active, created_at, teacher_id, submissions(count)")
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -773,12 +773,39 @@
       return;
     }
 
+    // Lấy tên hiển thị người tạo từ profiles (nếu có)
+    const creatorIds = [...new Set(data.map((ex) => ex.teacher_id).filter(Boolean))];
+    const creatorMap = new Map();
+    if (creatorIds.length > 0) {
+      const { data: profs } = await sb
+        .from("profiles")
+        .select("id, full_name")
+        .in("id", creatorIds);
+      (profs || []).forEach((p) => creatorMap.set(p.id, p.full_name));
+    }
+
     const baseDir = window.location.href.replace(/teacher\.html.*$/, "");
 
     container.innerHTML = data
       .map((ex) => {
         const subCount = ex.submissions?.[0]?.count ?? 0;
         const shareUrl = `${baseDir}?exam=${ex.slug}`;
+        const createdStr = ex.created_at
+          ? new Date(ex.created_at).toLocaleString("vi-VN", {
+              hour: "2-digit",
+              minute: "2-digit",
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric"
+            })
+          : "—";
+        const creatorName =
+          creatorMap.get(ex.teacher_id) ||
+          (ex.teacher_id === currentUser.id ? currentUser.email : "Giáo viên");
+        const creatorLabel =
+          ex.teacher_id === currentUser.id && currentUser.email && creatorName !== currentUser.email
+            ? `${creatorName} (${currentUser.email})`
+            : creatorName;
         return `
           <div class="history-row">
             <div>
@@ -787,6 +814,9 @@
                 Mã đề: <code>${escapeHTML(ex.slug)}</code> •
                 ${subCount} lượt nộp •
                 ${ex.is_active ? `<span style="color:var(--green); font-weight:600;">Đang mở</span>` : `<span style="color:var(--primary); font-weight:600;">Đã khóa</span>`}
+              </div>
+              <div class="muted" style="font-size:12.5px; margin-top:2px;">
+                🕒 Tạo lúc: ${escapeHTML(createdStr)} • 👤 Người tạo: <strong>${escapeHTML(creatorLabel)}</strong>
               </div>
             </div>
             <div class="actions-row">
