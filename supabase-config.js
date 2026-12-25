@@ -273,22 +273,63 @@ window.hskInitDrawer = function () {
   nav.querySelectorAll(".sidenav-btn").forEach((b) => b.addEventListener("click", close));
 };
 
-// Ghi nhận lượt truy cập (mỗi phiên 1 lần/trang qua Edge Function bảo mật)
+// Ghi nhận lượt truy cập + nhịp tim Đang online (Heartbeat 60s, dừng khi ẩn tab)
+window.hskGetDeviceId = function () {
+  try {
+    let id = localStorage.getItem("hsk_device_id");
+    if (!id) {
+      id = (crypto && crypto.randomUUID ? crypto.randomUUID() : "dev-" + Math.random().toString(36).slice(2) + Date.now().toString(36));
+      localStorage.setItem("hsk_device_id", id);
+    }
+    return id;
+  } catch {
+    return "dev-" + Math.random().toString(36).slice(2);
+  }
+};
+
 window.hskTrackVisit = function (pageName) {
   try {
-    const key = `hsk_visited_${pageName}`;
-    if (sessionStorage.getItem(key)) return;
-    sessionStorage.setItem(key, "1");
-    fetch(`${window.SUPABASE_URL}/functions/v1/log-visit`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        page: pageName,
-        screen: `${window.screen.width}x${window.screen.height}`,
-        referrer: document.referrer || ""
-      }),
-      keepalive: true
-    }).catch(() => {});
+    const deviceId = window.hskGetDeviceId();
+    const visitKey = `hsk_visited_${pageName}`;
+
+    async function sendPing(isHeartbeat) {
+      if (isHeartbeat && document.hidden) return;
+      const headers = { "Content-Type": "application/json" };
+      try {
+        const { data } = await window.sb.auth.getSession();
+        const token = data?.session?.access_token;
+        if (token) headers["Authorization"] = `Bearer ${token}`;
+      } catch {}
+
+      fetch(`${window.SUPABASE_URL}/functions/v1/log-visit`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          page: pageName,
+          device_id: deviceId,
+          heartbeat: isHeartbeat,
+          screen: `${window.screen.width}x${window.screen.height}`,
+          referrer: isHeartbeat ? "" : (document.referrer || "")
+        }),
+        keepalive: true
+      }).catch(() => {});
+    }
+
+    const alreadyLogged = Boolean(sessionStorage.getItem(visitKey));
+    if (!alreadyLogged) sessionStorage.setItem(visitKey, "1");
+    sendPing(alreadyLogged);
+
+    // Heartbeat mỗi 60 giây khi tab đang mở để cập nhật trạng thái Đang online
+    if (window._hskHeartbeatTimer) clearInterval(window._hskHeartbeatTimer);
+    window._hskHeartbeatTimer = setInterval(() => sendPing(true), 60000);
+
+    if (!window._hskHeartbeatBound) {
+      window._hskHeartbeatBound = true;
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) sendPing(true);
+      });
+      window.addEventListener("hsk-student-auth-changed", () => sendPing(true));
+    }
   } catch {}
 };
 

@@ -105,7 +105,12 @@
     closeDrawer();
     window.scrollTo({ top: 0, behavior: "smooth" });
     if (tab === "exams") loadMyExams();
-    if (tab === "analytics") loadAnalytics();
+    if (tab === "analytics") {
+      loadAnalytics();
+      startAnalyticsAutoRefresh();
+    } else {
+      stopAnalyticsAutoRefresh();
+    }
     if (tab === "panda-mgr") loadPandaMessagesAdmin();
   }
 
@@ -966,9 +971,81 @@
 
   // ==================== ANALYTICS ====================
   let cachedVisits = [];
+  let analyticsRefreshTimer = null;
+
+  function startAnalyticsAutoRefresh() {
+    stopAnalyticsAutoRefresh();
+    analyticsRefreshTimer = setInterval(() => {
+      if (!document.hidden && currentUser && document.getElementById("view-analytics")?.classList.contains("active")) {
+        loadOnlineSessions();
+      }
+    }, 20000);
+  }
+
+  function stopAnalyticsAutoRefresh() {
+    if (analyticsRefreshTimer) {
+      clearInterval(analyticsRefreshTimer);
+      analyticsRefreshTimer = null;
+    }
+  }
+
+  function formatAgo(iso) {
+    const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+    if (diffSec < 15) return "Vừa xong";
+    if (diffSec < 60) return `${diffSec} giây trước`;
+    const mins = Math.floor(diffSec / 60);
+    return `${mins} phút trước`;
+  }
+
+  async function loadOnlineSessions() {
+    if (!currentUser) return;
+    const cutoffIso = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+    const { data, error } = await sb
+      .from("active_sessions")
+      .select("device_id, user_name, user_email, user_role, page, ip_address, device_type, os_name, browser_name, last_seen_at")
+      .gte("last_seen_at", cutoffIso)
+      .order("last_seen_at", { ascending: false })
+      .limit(200);
+
+    if (error) return;
+    const rows = data || [];
+    const statEl = document.getElementById("stat-online");
+    const cntEl = document.getElementById("online-list-count");
+    if (statEl) statEl.textContent = rows.length;
+    if (cntEl) cntEl.textContent = rows.length;
+
+    const tbody = document.getElementById("online-sessions-tbody");
+    if (!tbody) return;
+    if (rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="muted" style="text-align:center; padding:16px;">Hiện chưa có thiết bị nào khác đang online trong 2 phút qua.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows
+      .map((r) => {
+        const accHtml = r.user_email
+          ? `<strong>${escapeHTML(r.user_name || r.user_email.split("@")[0])}</strong>
+             <span class="badge ${r.user_role === "teacher" ? "badge-red" : "badge-green"}" style="font-size:10px; margin-left:4px;">${r.user_role === "teacher" ? "GV" : "HV"}</span>
+             <div class="muted" style="font-size:11.5px;">${escapeHTML(r.user_email)}</div>`
+          : `<span class="muted">Khách vãng lai</span>`;
+        return `
+          <tr>
+            <td>${accHtml}</td>
+            <td><strong>${escapeHTML(r.page)}</strong></td>
+            <td><code>${escapeHTML(r.ip_address || "—")}</code></td>
+            <td>${escapeHTML(r.device_type)}</td>
+            <td>${escapeHTML(r.os_name)}</td>
+            <td>${escapeHTML(r.browser_name)}</td>
+            <td><span class="badge badge-green">🟢 ${formatAgo(r.last_seen_at)}</span></td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
 
   async function loadAnalytics() {
     if (!currentUser) return;
+    loadOnlineSessions();
     const { data, error } = await sb
       .from("page_visits")
       .select("id, page, ip_address, device_type, os_name, browser_name, screen_size, visited_at")

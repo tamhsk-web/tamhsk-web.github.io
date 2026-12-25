@@ -565,6 +565,10 @@
         </div>
 
         <div class="stats-grid" id="analytics-summary-grid">
+          <div class="stat-tile" style="border-color: rgba(31,122,76,0.35); background: #eefaf3;">
+            <div class="muted" style="color:#1f7a4c; font-weight:600;">🟢 Đang online</div>
+            <strong id="stat-online" style="color:#1f7a4c;">0</strong>
+          </div>
           <div class="stat-tile"><div class="muted">Tổng lượt truy cập</div><strong id="stat-total">0</strong></div>
           <div class="stat-tile"><div class="muted">Hôm nay</div><strong id="stat-today">0</strong></div>
           <div class="stat-tile"><div class="muted">7 ngày qua</div><strong id="stat-7d">0</strong></div>
@@ -584,6 +588,31 @@
             <strong>Theo trang được xem:</strong>
             <div id="stat-pages" class="q-tags" style="margin-top:8px;"></div>
           </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <h2>🟢 Thiết bị đang online (<span id="online-list-count">0</span>)</h2>
+            <p class="muted" style="font-size:13px;">Hiển thị các thiết bị hoạt động trong 2 phút gần nhất (tự làm mới mỗi 20 giây).</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="grade-table">
+            <thead>
+              <tr>
+                <th>Tài khoản</th>
+                <th>Trang đang xem</th>
+                <th>Địa chỉ IP</th>
+                <th>Thiết bị</th>
+                <th>Hệ điều hành</th>
+                <th>Trình duyệt</th>
+                <th>Hoạt động</th>
+              </tr>
+            </thead>
+            <tbody id="online-sessions-tbody"></tbody>
+          </table>
         </div>
       </div>
 
@@ -735,7 +764,7 @@
   <section id="print-sheet" class="print-only"></section>
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-  <script src="supabase-config.js?v=20261224"></script>
+  <script src="supabase-config.js?v=20261225"></script>
   <script src="teacher.js?v=20261225"></script>
 </body>
 </html>
